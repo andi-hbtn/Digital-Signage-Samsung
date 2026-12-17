@@ -13,7 +13,7 @@ The repository is the source of truth. Chat history is not.
 | What | Where it lives |
 | --- | --- |
 | The contracts: `player-api.md`, `manifest-contract.md`, `telemetry-contract.md` | `../digital-signage/docs/contracts/` |
-| Platform decisions (ADR-001 … ADR-018) | `../digital-signage/docs/adr/` (ADR-018 is a proposal here until accepted) |
+| Platform decisions (ADR-001 … ADR-018) | `../digital-signage/docs/adr/` (ADR-018 accepted 2026-12-17, moved there with SAM-004) |
 | The player core and UI | `../Digital-Signage-LG/src/core`, `src/ui`, pinned by `core.lock` |
 
 A copy is a second truth that drifts, and the drift shows up as two screens playing different

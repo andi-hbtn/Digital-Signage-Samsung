@@ -11,7 +11,7 @@ te `tasks/P0/SAM-002.md`.
 | --- | --- | --- |
 | Lloji i app-it | **Tizen Web Application**: HTML5 + JavaScript, e paketuar si `.wgt` | Punon në çdo TV dhe panel Samsung që nga 2017. Panelet e pranojnë një «Custom App» vetëm si web app (`webtype tizen`). Na lejon të ripërdorim bërthamën e LG-së. |
 | Gjuha dhe ndërtimi | **TypeScript 5 + Vite + Vitest**, pa framework UI | E njëjta si LG-ja ([ADR-017](../../digital-signage/docs/adr/ADR-017-lg-webos-player.md)). Bërthama provohet në Node, me mijëra raste në sekonda. |
-| Bërthama | **E përbashkët me `Digital-Signage-LG`**, jo kopje | Protokolli, manifesti v3, oraret, cache-i, zonat, buxheti i dekoderëve dhe outbox-et janë shkruar dhe provuar një herë. Vendimi i propozuar: [ADR-018](adr/propozim-ADR-018-samsung-tizen-player.md). |
+| Bërthama | **E përbashkët me `Digital-Signage-LG`**, jo kopje | Protokolli, manifesti v3, oraret, cache-i, zonat, buxheti i dekoderëve dhe outbox-et janë shkruar dhe provuar një herë. Vendimi: [ADR-018](../../digital-signage/docs/adr/ADR-018-samsung-tizen-player.md), pranuar më 2026-12-17. |
 | Dyshemeja e shfletuesit | **Tizen 5.0 (modelet 2019), Chromium M63** për v1 | E sipër dyshemesë Chromium 53 të LG-së, ndaj e njëjta portë sintakse vlen. Nga 5.0 ka edhe një API të vetme skedarësh. Shih «Dyshemeja» më poshtë. |
 | Video dhe imazhe | **`<video>` / `<img>` të HTML5** | Rruga që bërthama dhe UI-ja e LG-së përdorin tashmë. AVPlay mbetet rrugë rezervë, vetëm nëse një matje e kërkon. |
 | Media lokale | **`tizen.filesystem` + `tizen.download`** te `wgt-private` | Të dyja janë privilegje **publike** **[zyrtar]**. Nëse matja e konfirmon, edhe TV-ja e zakonshme Samsung luan offline. Kjo është dallimi më i madh nga LG TV. |

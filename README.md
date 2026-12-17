@@ -14,7 +14,7 @@ npm run gate                  # check:core → lint → typecheck → test → d
 | Çfarë | Ku |
 | --- | --- |
 | Çfarë teknologjie dhe pse, me burime | `docs/teknologjia-tizen.md` |
-| **Vendimi (pranuar 2026-12-17)** | `docs/adr/propozim-ADR-018-samsung-tizen-player.md` (zhvendoset te `digital-signage` me SAM-004) |
+| **Vendimi (pranuar 2026-12-17)** | `../digital-signage/docs/adr/ADR-018-samsung-tizen-player.md` |
 | Arkitektura e player-it | `docs/architecture/player-architecture.md` |
 | Rrugëtimi dhe 14 task-et | `tasks/MASTER_PLAN.md`, `tasks/P0/` … `tasks/P6/` |
 | Gjendja, rregullat, cikli | `.claude/project-context.md`, `.claude/rules.md`, `.claude/workflow.md` |

@@ -13,8 +13,7 @@ READ → UNDERSTAND → PLAN → TASK → IMPLEMENT
 ## Before implementation
 
 1. Read the ADR, then `docs/architecture/player-architecture.md`, then the task file:
-   - `docs/adr/propozim-ADR-018-samsung-tizen-player.md` while ADR-018 is a proposal;
-   - `../digital-signage/docs/adr/ADR-018-…` once it is accepted.
+   - `../digital-signage/docs/adr/ADR-018-samsung-tizen-player.md` (accepted 2026-12-17).
 2. Read the contract you are about to speak, in `../digital-signage/docs/contracts/`.
 3. Check `.claude/project-context.md` and `docs/reports/` for what has been measured.
 4. If the change belongs to the core, stop. It is an LG task first.

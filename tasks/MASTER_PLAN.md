@@ -3,7 +3,7 @@
 The roadmap for this repository. It must reflect **actual repository state**, not intent. If it
 disagrees with the filesystem, the filesystem is right and this file is stale.
 
-Last updated: 2026-12-17 (SAM-003 DONE: skeleti mbi bërthamën e LG-së, porta jeshile, ADR-018 i pranuar,
+Last updated: 2026-12-17 (SAM-004 DONE: backend-i njeh `TIZEN_*` dhe `WGT`, TASK-903 te `digital-signage`; ADR-018 u zhvendos atje). Para kësaj: 2026-12-17 (SAM-003 DONE: skeleti mbi bërthamën e LG-së, porta jeshile, ADR-018 i pranuar,
 LG-038 dhe LG-039 te depoja e LG-së). Para kësaj: 2026-12-17 (SAM-001 IN_PROGRESS: «hello Tizen», udhëzuesi i certifikatës, instaluesi zyrtar
 i CLI-së i gjetur dhe i lexuar; instalimi pret lejen. `main` është dega default). Para kësaj: 2026-12-17
 (plani i parë: 14 task-e).
@@ -32,7 +32,7 @@ nuk varet nga dosja. ID-të janë `SAM-0xx`, të dallueshme nga `TASK-0xx` (`dig
 ## Phase Overview
 
 ```text
-P0 → IN_PROGRESS  Baza: mjetet, matjet, skeleti, backend-i  (1 done, 1 in progress, 2 TODO)
+P0 → IN_PROGRESS  Baza: mjetet, matjet, skeleti, backend-i  (2 done, 1 in progress, 1 TODO)
 P1 → TODO   Protokolli: çiftimi, identiteti, sekretet  (1 TODO)
 P2 → TODO   Përmbajtja: ruajtja lokale                 (1 TODO)
 P3 → TODO   Luajtja: zonat, dekoderat, AVPlay           (2 TODO)
@@ -42,8 +42,8 @@ P6 → TODO   Terreni: instalimi, 24/7, dyqani            (3 TODO)
 ```
 
 Skeleti ekziston (SAM-003): build, pin, porta dhe mjetet e paketimit, me një adapter që ende refuzon.
-Rruga kritike tani: **SAM-001 → SAM-002** (matjet vendosin offline apo jo), që nis me pronarin, dhe
-**SAM-004** (backend-i), që nuk pret askënd.
+Backend-i i njeh të dy produktet Samsung (SAM-004 → TASK-903; mbetet deploy-i). Rruga kritike tani:
+**SAM-001 → SAM-002** (matjet vendosin offline apo jo), që nis me pronarin.
 
 ---
 
@@ -106,7 +106,7 @@ degraduar i deklaruar.
 | SAM-001 | P0 | Mjetet, llogaria Samsung dhe certifikatat | **IN_PROGRESS** 2026-12-17 («hello Tizen» + udhëzuesi gati; CLI-ja pret lejen; pronari: llogaria, Developer Mode, certifikata) | CRITICAL | — |
 | SAM-002 | P0 | Matjet në TV-në Samsung të pronarit (9 pyetje) | TODO | CRITICAL | SAM-001 |
 | SAM-003 | P0 | Skeleti dhe bërthama e përbashkët me LG-në | **DONE** 2026-12-17 (`completed/P0/`; paketimi i parë pret SAM-001) | HIGH | ADR-018, LG-038 ↗, LG-039 ↗ |
-| SAM-004 | P0 | Backend-i njeh Samsung-un: `TIZEN_*` dhe `WGT` | TODO (punë te `digital-signage`) | CRITICAL | ADR-018 ✓ |
+| SAM-004 | P0 | Backend-i njeh Samsung-un: `TIZEN_*` dhe `WGT` | **DONE** 2026-12-17 (TASK-903 te `digital-signage`; `completed/P0/`; deploy-i para player-it të parë) | CRITICAL | ADR-018 ✓ |
 | SAM-005 | P1 | Çiftimi, identiteti dhe sekretet në Tizen | TODO | HIGH | SAM-002, SAM-003, SAM-004 |
 | SAM-006 | P2 | Ruajtja lokale: `tizen.filesystem` + `tizen.download` | TODO | CRITICAL | SAM-002, SAM-005 |
 | SAM-007 | P3 | Luajtja: skedarë lokalë, zona, dekodera të matur | TODO | CRITICAL | SAM-002, SAM-006 |
@@ -118,7 +118,7 @@ degraduar i deklaruar.
 | SAM-013 | P6 | Qëndrueshmëria 24/7 | TODO | HIGH | SAM-007, SAM-009, SAM-010/011 |
 | SAM-014 | P6 | Botimi te Samsung Seller Office | TODO (vendim i pronarit) | LOW | SAM-010, SAM-013 |
 
-**Totals:** 14 tasks · 1 DONE · 1 IN_PROGRESS · 11 TODO · 1 BLOCKED → **7,1 %**.
+**Totals:** 14 tasks · 2 DONE · 1 IN_PROGRESS · 10 TODO · 1 BLOCKED → **14,3 %**.
 
 Numëruar nga tabela më lart më 2026-12-17:
 
@@ -130,6 +130,6 @@ awk -F'|' '/^\| SAM-/ {n++; if ($5 ~ /DONE/) d++} END {printf "%d/%d = %.1f%%\n"
 
 | Ku | Çfarë | Pse |
 | --- | --- | --- |
-| `../digital-signage/docs/adr/` | ADR-018 (pranuar 2026-12-17; zhvendoset me SAM-004) | vendimet e platformës jetojnë atje |
-| `../digital-signage/tasks/` | task-u i SAM-004 (migrimi `TIZEN_*`, release-i `WGT`) | kodi i backend-it është atje |
+| `../digital-signage/docs/adr/` | ADR-018 ✓ (pranuar dhe zhvendosur 2026-12-17) | vendimet e platformës jetojnë atje |
+| `../digital-signage/tasks/` | TASK-903 ✓ (migrimi `TIZEN_*`, release-i `WGT`, minimumi `TIZEN`) | kodi i backend-it është atje |
 | `../Digital-Signage-LG/tasks/` | LG-038 ✓ (`TIZEN_*`, `WGT`) · LG-039 ✓ (`src/app/run-player.ts`) | bërthama e përbashkët jeton atje |

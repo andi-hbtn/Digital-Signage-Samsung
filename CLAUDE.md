@@ -13,7 +13,7 @@ twice from one source, for two products:
 **State (2026-12-17):** the skeleton exists (SAM-003): build, pin, gate and packaging tools, and one
 Tizen adapter that still rejects every unwritten method with the task that writes it. The technology
 choice and its sources are `docs/teknologjia-tizen.md`. The decision is ADR-018, **accepted** on
-2026-12-17, `docs/adr/propozim-ADR-018-samsung-tizen-player.md` until it moves to `digital-signage`.
+2026-12-17, now at `../digital-signage/docs/adr/ADR-018-samsung-tizen-player.md`.
 `tasks/MASTER_PLAN.md` holds the live state; this paragraph does not.
 
 **The player core is not written here.** It is the LG player's TypeScript core (`src/core`, `src/ui`, `src/app`,
@@ -29,7 +29,7 @@ three things:
 | Topic | Path |
 | --- | --- |
 | Player API, manifest v3, telemetry contracts | `../digital-signage/docs/contracts/` |
-| Platform decisions | `../digital-signage/docs/adr/` (ADR-017 is LG's; ADR-018, accepted, moves there with SAM-004) |
+| Platform decisions | `../digital-signage/docs/adr/` (ADR-017 is LG's; ADR-018 is this player's) |
 | The core, the UI, the `Platform` interface | `../Digital-Signage-LG/src/` |
 | Backend work this player depends on | `tasks/P0/SAM-004.md` → a task in `../digital-signage/tasks/` |
 
@@ -38,7 +38,7 @@ first**.
 
 ## Start here, in order
 
-1. `docs/adr/propozim-ADR-018-samsung-tizen-player.md`, and `../digital-signage/docs/adr/ADR-017-lg-webos-player.md`
+1. `../digital-signage/docs/adr/ADR-018-samsung-tizen-player.md`, and `ADR-017-lg-webos-player.md` beside it
 2. `docs/teknologjia-tizen.md`: what Tizen offers, with sources, and what is still `UNRESOLVED`
 3. `docs/architecture/player-architecture.md`: the structure and the one adapter
 4. `.claude/project-context.md`, `.claude/rules.md`, `.claude/workflow.md`

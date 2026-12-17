@@ -2,6 +2,14 @@
 
 The operational index: what is done, what is measured, what is blocked. Newest first.
 
+**SAM-004 DONE** (2026-12-17). **2/14 task-e, 14,3 %.** Backend-i: TASK-903 te `digital-signage`, dega
+`task-903-platformat-tizen`.
+- `devices.platform` pranon `TIZEN_SIGNAGE` dhe `TIZEN_TV`; release `WGT` me `PLAYER_UPDATE_TIZEN_*`;
+  minimumi `MIN_PLAYER_APP_VERSION_TIZEN`.
+- U gjet dhe u mbyll një defekt i fshehur: pa tabelën e re, një Samsung do lexohej si Android (APK + `426`).
+- ADR-018 jeton tani te `../digital-signage/docs/adr/`; skedari këtu është tregues.
+- **Mbetet:** deploy-i i serverit para player-it të parë Samsung.
+
 **SAM-003 DONE** (2026-12-17, dega `sam-003-skeleti`). **1/14 task-e, 7,1 %.**
 - ADR-018 u pranua nga pronari («vashdo…», «ideja është e qartë»). Paketa: `ABSignage1`.
 - Te LG-ja: **LG-038** (`TIZEN_*`, `WGT`, vetë-përditësimi sipas familjes) dhe **LG-039**

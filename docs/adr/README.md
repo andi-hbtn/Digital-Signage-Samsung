@@ -8,9 +8,9 @@ Anything that touches the backend, a contract, or another player belongs in
 `../digital-signage/docs/adr/`.
 
 The decision that creates this repository is **ADR-018: Samsung Tizen player on the LG player's
-core**. While it is a proposal it lives here, as `propozim-ADR-018-samsung-tizen-player.md`. Once the
-owner accepts it, it moves to `../digital-signage/docs/adr/ADR-018-samsung-tizen-player.md`, and this
-line becomes the pointer.
+core**, accepted by the owner on 2026-12-17: `../digital-signage/docs/adr/ADR-018-samsung-tizen-player.md`.
+It was drafted here while it was a proposal; `propozim-ADR-018-samsung-tizen-player.md` is now only a
+pointer.
 
 It builds on ADR-017 (LG), and reads three earlier decisions this way:
 

@@ -2,6 +2,12 @@
 
 The operational index: what is done, what is measured, what is blocked. Newest first.
 
+**SAM-010 IN_PROGRESS** (2026-12-17, dega `sam-010-tv`, mbi `sam-009-telemetria`).
+- `docs/runbook-instalimi-tv.md`, DRAFT: parakushtet (TASK-903 i deploy-uar), `build:tv` →
+  `package:tv` → `install:tv`, dhe tabela e matjeve. Tabela mban tri ndërprerjet e rrymës dhe ditën
+  e 7-të të Developer Mode.
+- Mbetet: pronari e ndjek një herë; të tria kriteret janë matje në TV.
+
 **SAM-009 IN_PROGRESS** (2026-12-17, dega `sam-009-telemetria`, mbi `sam-005-identiteti`).
 - Pa kod të ri. `ProofOfPlayQueue`, `PlaybackErrorQueue` dhe `HeartbeatRunner` të LG-së mbi ruajtjen
   Tizen: rrjet i rënë → rindezje → rrjet i rikthyer, çdo event një herë dhe në rend; heartbeat-i me

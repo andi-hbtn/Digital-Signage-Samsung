@@ -2,6 +2,11 @@
 
 The operational index: what is done, what is measured, what is blocked. Newest first.
 
+**SAM-012 gjetje** (2026-12-17, dega `sam-012-paneli`). Raportimi i përditësimit «si LG-ja» nuk ekziston
+as te LG-ja: bërthama ka vetëm vendimin, pa `PlayerApi` dhe pa lidhje (pret LG-013). Te Samsung-u
+paneli përditësohet vetë nga `sssp_config.xml`. **Vendim i pronarit:** A (versioni nga heartbeat-i,
+pa kontratë të re; rekomanduar) ose B (raport pas nisjes, kontratë + LG + server).
+
 **SAM-010 IN_PROGRESS** (2026-12-17, dega `sam-010-tv`, mbi `sam-009-telemetria`).
 - `docs/runbook-instalimi-tv.md`, DRAFT: parakushtet (TASK-903 i deploy-uar), `build:tv` →
   `package:tv` → `install:tv`, dhe tabela e matjeve. Tabela mban tri ndërprerjet e rrymës dhe ditën

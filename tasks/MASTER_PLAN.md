@@ -3,7 +3,7 @@
 The roadmap for this repository. It must reflect **actual repository state**, not intent. If it
 disagrees with the filesystem, the filesystem is right and this file is stale.
 
-Last updated: 2026-12-17 (SAM-005 IN_PROGRESS: identiteti `samsung-<UUID>` dhe sekretet në dy kopje, skedar + `localStorage`; aktivizimi i vërtetë i LG-së kalon mbi adapterin Tizen; mbeten provat në TV). Para kësaj: 2026-12-17 (SAM-006 IN_PROGRESS: ruajtja Tizen e shkruar dhe e provuar me `tizen` të rremë, suita e konformitetit e LG-së kalon; mbeten 24 orët offline dhe raporti i pajisjes, që presin SAM-002; LG-040 te LG-ja). Para kësaj: 2026-12-17 (SAM-004 DONE: backend-i njeh `TIZEN_*` dhe `WGT`, TASK-903 te `digital-signage`; ADR-018 u zhvendos atje). Para kësaj: 2026-12-17 (SAM-003 DONE: skeleti mbi bërthamën e LG-së, porta jeshile, ADR-018 i pranuar,
+Last updated: 2026-12-17 (SAM-009 IN_PROGRESS: outbox-et, gabimet dhe heartbeat-i i bërthamës provuar përmes ruajtjes Tizen, me rindezje dhe rikthim rrjeti; pa kod të ri). Para kësaj: 2026-12-17 (SAM-005 IN_PROGRESS: identiteti `samsung-<UUID>` dhe sekretet në dy kopje, skedar + `localStorage`; aktivizimi i vërtetë i LG-së kalon mbi adapterin Tizen; mbeten provat në TV). Para kësaj: 2026-12-17 (SAM-006 IN_PROGRESS: ruajtja Tizen e shkruar dhe e provuar me `tizen` të rremë, suita e konformitetit e LG-së kalon; mbeten 24 orët offline dhe raporti i pajisjes, që presin SAM-002; LG-040 te LG-ja). Para kësaj: 2026-12-17 (SAM-004 DONE: backend-i njeh `TIZEN_*` dhe `WGT`, TASK-903 te `digital-signage`; ADR-018 u zhvendos atje). Para kësaj: 2026-12-17 (SAM-003 DONE: skeleti mbi bërthamën e LG-së, porta jeshile, ADR-018 i pranuar,
 LG-038 dhe LG-039 te depoja e LG-së). Para kësaj: 2026-12-17 (SAM-001 IN_PROGRESS: «hello Tizen», udhëzuesi i certifikatës, instaluesi zyrtar
 i CLI-së i gjetur dhe i lexuar; instalimi pret lejen. `main` është dega default). Para kësaj: 2026-12-17
 (plani i parë: 14 task-e).
@@ -36,7 +36,7 @@ P0 → IN_PROGRESS  Baza: mjetet, matjet, skeleti, backend-i  (2 done, 1 in prog
 P1 → IN_PROGRESS  Protokolli: çiftimi, identiteti, sekretet  (1 in progress: kodi gati, pret TV-në)
 P2 → IN_PROGRESS  Përmbajtja: ruajtja lokale           (1 in progress: kodi gati, pret TV-në)
 P3 → TODO   Luajtja: zonat, dekoderat, AVPlay           (2 TODO)
-P4 → TODO   Telemetria                                  (1 TODO)
+P4 → IN_PROGRESS  Telemetria                           (1 in progress: provuar në kod, pret TV-në)
 P5 → TODO   Platformat: TV, panel                       (1 TODO, 1 blocked)
 P6 → TODO   Terreni: instalimi, 24/7, dyqani            (3 TODO)
 ```
@@ -83,7 +83,7 @@ degraduar i deklaruar.
 **Tasks:** 2. SAM-007, SAM-008 (i kushtëzuar).
 **Exit criterion:** 120 s matje me `DRITARE E ZEZË` = 0.
 
-### P4 — Telemetria · **TODO**
+### P4 — Telemetria · **IN_PROGRESS**
 
 **Objective:** heartbeat, proof-of-play dhe gabimet, të qëndrueshme pas rindezjes.
 **Tasks:** 1. SAM-009.
@@ -112,14 +112,14 @@ degraduar i deklaruar.
 | SAM-006 | P2 | Ruajtja lokale: `tizen.filesystem` + `tizen.download` | **IN_PROGRESS** 2026-12-17 (`TizenStorage` + suita e konformitetit e LG-së me `tizen` të rremë, 2 nga 4 kritere; 4 prova negative; mbeten 24 orët offline dhe raporti i pajisjes → SAM-002) | CRITICAL | SAM-002, SAM-005, LG-040 ↗ |
 | SAM-007 | P3 | Luajtja: skedarë lokalë, zona, dekodera të matur | TODO | CRITICAL | SAM-002, SAM-006 |
 | SAM-008 | P3 | AVPlay si rrugë rezervë, vetëm nëse matja e kërkon | TODO (i kushtëzuar) | LOW | SAM-007 |
-| SAM-009 | P4 | Telemetria në Tizen | TODO | MEDIUM | SAM-005, SAM-006 |
+| SAM-009 | P4 | Telemetria në Tizen | **IN_PROGRESS** 2026-12-17 (pa kod të ri: radhët dhe heartbeat-i i LG-së mbi ruajtjen Tizen — offline → rindezje → online pa humbje e pa dyfishime; 2 prova negative; 0 nga 3 kritere, të treja në TV) | MEDIUM | SAM-005, SAM-006 |
 | SAM-010 | P5 | Adapteri Tizen, `TIZEN_TV` | TODO | HIGH | SAM-005, SAM-006, SAM-007 |
 | SAM-011 | P5 | Adapteri Tizen, `TIZEN_SIGNAGE` | **BLOCKED** (paneli + partneri) | HIGH | SAM-001, SAM-006, SAM-007, SAM-012 |
 | SAM-012 | P6 | Instalimi në panel me `sssp_config.xml` dhe përditësimi vetë | TODO | HIGH | SAM-001, SAM-003, SAM-004 |
 | SAM-013 | P6 | Qëndrueshmëria 24/7 | TODO | HIGH | SAM-007, SAM-009, SAM-010/011 |
 | SAM-014 | P6 | Botimi te Samsung Seller Office | TODO (vendim i pronarit) | LOW | SAM-010, SAM-013 |
 
-**Totals:** 14 tasks · 2 DONE · 3 IN_PROGRESS · 8 TODO · 1 BLOCKED → **14,3 %**.
+**Totals:** 14 tasks · 2 DONE · 4 IN_PROGRESS · 7 TODO · 1 BLOCKED → **14,3 %**.
 
 Numëruar nga tabela më lart më 2026-12-17:
 

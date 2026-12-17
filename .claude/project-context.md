@@ -2,6 +2,12 @@
 
 The operational index: what is done, what is measured, what is blocked. Newest first.
 
+**SAM-009 IN_PROGRESS** (2026-12-17, dega `sam-009-telemetria`, mbi `sam-005-identiteti`).
+- Pa kod të ri. `ProofOfPlayQueue`, `PlaybackErrorQueue` dhe `HeartbeatRunner` të LG-së mbi ruajtjen
+  Tizen: rrjet i rënë → rindezje → rrjet i rikthyer, çdo event një herë dhe në rend; heartbeat-i me
+  aftësitë e adapterit.
+- 2 prova negative. Porta ✓, **106/106**. Mbeten tri matjet në TV.
+
 **SAM-005 IN_PROGRESS** (2026-12-17, dega `sam-005-identiteti`, mbi `sam-006-ruajtja`). **2/14 DONE.**
 - `src/platform/tizen/identity.ts`: identiteti `samsung-<UUID v4>` dhe sekretet, secila në dy kopje
   (skedar nën `wgt-private` + `localStorage`). Rregulli: një vlerë e vjetër nuk fiton kurrë leximin.

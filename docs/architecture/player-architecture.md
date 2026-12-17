@@ -4,8 +4,9 @@ TypeScript 5 · Vite · Vitest · ES2015 bundle · no UI framework · Tizen Web 
 
 **State (2026-12-17):** the skeleton exists (SAM-003): build, pin, gate and packaging tools. Storage is
 written (SAM-006, `src/platform/tizen/storage.ts`) and passes LG's conformance suite against a fake
-`tizen` global; what the real TV does is still SAM-002's to measure. Identity and secrets still reject
-with the task that writes them (SAM-005). The decision is ADR-018; the research behind
+`tizen` global; what the real TV does is still SAM-002's to measure. Identity and secrets are written
+too (SAM-005, `src/platform/tizen/identity.ts`), and LG's real `ActivationController` pairs, restarts
+and recovers from a `409` over them in the tests. The decision is ADR-018; the research behind
 every platform fact below is `docs/teknologjia-tizen.md`.
 
 ## What this repository owns and what it borrows
@@ -66,8 +67,8 @@ the Tizen adapter has no reason to lower it.
 | Download | `tizen.download` with `httpHeader` carrying the bearer token, to a `.part` name, then `moveFile` | the same, or `fetch` → `Blob` if the Download API is refused |
 | `mediaSrc` | the file's real path as a URL (exact form `UNRESOLVED`, SAM-002) | the same, or `blob:` |
 | Free space | `tizen.systeminfo` storage property, else `null` → the configured budget | the same |
-| Identity | `webapis.productinfo.getDuid()` if proven, else UUID v4 | the same |
-| Secrets | plain file in `wgt-private`, mirrored in `localStorage` (ADR-005 amendment) | the same |
+| Identity | `samsung-<UUID v4>`, file + `localStorage`; the DUID is **not read** until SAM-002 proves it stable. Model from `webapis.productinfo.getRealModel()`, version `Tizen <platform.version>` from `systeminfo`, ≤30 characters | the same |
+| Secrets | plain file in `wgt-private/secrets`, mirrored in `localStorage` (ADR-005 amendment). A stale copy never wins a read: a failed file write deletes the old file, a failed `clear` rejects | the same |
 | Clock / timezone | `tizen.time` (`getCurrentDateTime`, `getLocalTimezone`) | the same |
 | Auto-launch | the panel launches the Custom App | none known; "Autorun Last App" `UNRESOLVED` |
 | Self-update | the panel re-fetches when `sssp_config.xml` `<ver>` rises | none |

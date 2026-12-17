@@ -4,11 +4,9 @@ import { sha256OfBytes } from '@lg/core/cache/media-verifier.js';
 import type { ManifestV3 } from '@lg/core/manifest/types.js';
 import { UnsupportedByPlatformError } from '@lg/platform/not-implemented.js';
 import { UnsafePathError } from '@lg/platform/safe-path.js';
-import type { Platform } from '@lg/platform/types.js';
-import { createWebPlatform } from '@lg/platform/web/index.js';
 import { describeConformance } from '@lg-tests/platform-conformance.js';
 import { createTizenPlatform } from '../src/platform/tizen/index.js';
-import { createFakeTizen, type FakeDownload } from './fake-tizen.js';
+import { createFakeLocalStorage, createFakeTizen, type FakeDownload } from './fake-tizen.js';
 
 /**
  * Ruajtja Tizen (SAM-006), kundrejt `tizen`-it të rremë.
@@ -16,21 +14,23 @@ import { createFakeTizen, type FakeDownload } from './fake-tizen.js';
  * Çfarë provohet këtu është **adapteri kundrejt leximit tonë të API-së**. A sillet TV-ja njësoj
  * (`moveFile` atomik, destinacioni i shkarkimit, `file://` te `<video>`) e provon SAM-002 në pajisje.
  *
- * Sekretet janë ende të SAM-005; për suitën e konformitetit merren nga adapteri `web` i LG-së, që
- * suita të provojë ruajtjen pa pritur identitetin. Kjo shkruhet këtu që të mos lexohet si provë
- * e sekreteve Tizen.
+ * Suita e përbashkët ekzekutohet me adapterin e plotë, përfshirë sekretet Tizen të SAM-005
+ * (skedar + `localStorage` i rremë).
  */
-const withMemorySecrets = (platform: Platform): Platform => ({ ...platform, secrets: createWebPlatform().secrets });
-
 describeConformance(
   'Tizen Signage (tizen i rremë)',
-  () => withMemorySecrets(createTizenPlatform('TIZEN_SIGNAGE', { tizen: createFakeTizen().api })),
+  () =>
+    createTizenPlatform('TIZEN_SIGNAGE', {
+      tizen: createFakeTizen().api,
+      persistentKeys: createFakeLocalStorage().api,
+    }),
   { localMedia: true },
 );
 
 describeConformance(
   'Tizen TV (tizen i rremë, pa media lokale)',
-  () => withMemorySecrets(createTizenPlatform('TIZEN_TV', { tizen: createFakeTizen().api })),
+  () =>
+    createTizenPlatform('TIZEN_TV', { tizen: createFakeTizen().api, persistentKeys: createFakeLocalStorage().api }),
   { localMedia: false },
 );
 

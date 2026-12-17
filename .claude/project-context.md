@@ -2,6 +2,15 @@
 
 The operational index: what is done, what is measured, what is blocked. Newest first.
 
+**SAM-005 IN_PROGRESS** (2026-12-17, dega `sam-005-identiteti`, mbi `sam-006-ruajtja`). **2/14 DONE.**
+- `src/platform/tizen/identity.ts`: identiteti `samsung-<UUID v4>` dhe sekretet, secila në dy kopje
+  (skedar nën `wgt-private` + `localStorage`). Rregulli: një vlerë e vjetër nuk fiton kurrë leximin.
+- DUID-i nuk lexohet derisa SAM-002 ta provojë. Modeli nga `getRealModel`, versioni nga `systeminfo`.
+- `ActivationController` e vërtetë e LG-së mbi adapterin: çiftim → `TIZEN_TV`; rindezje → `ACTIVATED`
+  me zero kërkesa; `409` → id tjetër, pa cikël; asnjë token në log.
+- 6 prova negative. Porta ✓, **101/101**. `core.lock` shton `tests/fake-transport.ts` (12 shtigje).
+- **Mbetet:** kriteret 1–3 në TV, pas SAM-001/002 dhe deploy-it të TASK-903.
+
 **SAM-006 IN_PROGRESS** (2026-12-17, dega `sam-006-ruajtja`). **2/14 DONE, 14,3 %.**
 - `TizenStorage` (`src/platform/tizen/storage.ts`) mbi API-në 5.0 të skedarëve, `tizen.download` dhe
   `systeminfo`. Gjithçka nën `wgt-private`.

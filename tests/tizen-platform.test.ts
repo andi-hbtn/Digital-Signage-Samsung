@@ -2,10 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { TIZEN_CAPABILITIES, createTizenPlatform } from '../src/platform/tizen/index.js';
 
 /**
- * Skeleti i adapterit (SAM-003): çfarë pretendon dhe çfarë refuzon.
+ * Adapteri Tizen: çfarë pretendon dhe çfarë refuzon.
  *
- * Ajo që provohet këtu është **sinqeriteti**: çdo metodë e pashkruar refuzon asinkronisht dhe e emërton
- * task-un, në vend që të kthejë një vlerë bosh që kalon provat dhe dështon në TV.
+ * Ajo që provohet këtu është **sinqeriteti**: kur një API mungon, metoda refuzon asinkronisht me emër,
+ * në vend që të kthejë një vlerë bosh që kalon provat dhe dështon në TV.
  */
 describe('adapteri Tizen — aftësitë dhe ajo që ende refuzon', () => {
   it('raporton llojin që i kërkohet — serveri e sheh si TIZEN_*', () => {
@@ -28,10 +28,10 @@ describe('adapteri Tizen — aftësitë dhe ajo që ende refuzon', () => {
     expect(TIZEN_CAPABILITIES.TIZEN_TV.selfUpdate).toBe(false);
   });
 
-  it('identiteti dhe sekretet refuzojnë me SAM-005', async () => {
+  it('pa `tizen` dhe pa `localStorage`, sekretet refuzojnë shkrimin me emër — nuk e humbin në heshtje', async () => {
     const platform = createTizenPlatform('TIZEN_TV');
-    await expect(platform.identity()).rejects.toThrow(/SAM-005/);
-    await expect(platform.secrets.read('k')).rejects.toThrow(/SAM-005/);
+    await expect(platform.secrets.read('k')).resolves.toBeNull();
+    await expect(platform.secrets.write('k', 'v')).rejects.toThrow(/nuk ka ku të ruhet/);
   });
 
   it('ora dhe zona punojnë që tani', () => {

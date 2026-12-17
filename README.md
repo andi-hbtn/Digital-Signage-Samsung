@@ -2,7 +2,7 @@
 
 Player-i Samsung **Tizen** i platformës Digital Signage. Ka skeletin (SAM-003): build, pin mbi bërthamën
 e LG-së, portën dhe mjetet e paketimit. Ruajtja Tizen është shkruar (SAM-006, e provuar me `tizen` të
-rremë). Identiteti dhe sekretet ende refuzojnë me emrin e task-ut që i shkruan (SAM-005).
+rremë), po ashtu identiteti dhe sekretet (SAM-005). Ç'bën TV-ja e vërtetë e mat SAM-002.
 
 ```bash
 npm ci                        # edhe te ../Digital-Signage-LG: porta lexon mjetet e saj

@@ -12,6 +12,7 @@
     "src/platform/safe-path.ts",
     "tools/floor-checks.mjs",
     "tools/forbidden-apis.mjs",
-    "tests/platform-conformance.ts"
+    "tests/platform-conformance.ts",
+    "tests/fake-transport.ts"
   ]
 }

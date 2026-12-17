@@ -12,7 +12,7 @@ twice from one source, for two products:
 
 **State (2026-12-17):** the skeleton exists (SAM-003): build, pin, gate and packaging tools, and one
 Tizen adapter. Its storage is written (SAM-006) and passes LG's conformance suite against a fake
-`tizen` (`tests/fake-tizen.ts`); identity and secrets still reject with the task that writes them.
+`tizen` (`tests/fake-tizen.ts`); so do identity and secrets (SAM-005). What the TV does is SAM-002's.
 The technology choice and its sources are `docs/teknologjia-tizen.md`. The decision is ADR-018, **accepted** on
 2026-12-17, now at `../digital-signage/docs/adr/ADR-018-samsung-tizen-player.md`.
 `tasks/MASTER_PLAN.md` holds the live state; this paragraph does not.

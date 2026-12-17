@@ -1,3 +1,4 @@
+import type { PersistentKeys } from '../src/platform/tizen/identity.js';
 import type {
   TizenApi,
   TizenDownloadCallback,
@@ -264,4 +265,33 @@ export function createFakeTizen(download: FakeDownload = { respond: () => new Ui
       units = value;
     },
   };
+}
+
+/** Një `localStorage` i rremë, me çelësa që e bëjnë të refuzojë si në regjim privat. */
+export interface FakeLocalStorage {
+  api: PersistentKeys;
+  values: Map<string, string>;
+  failWrites: boolean;
+  failRemoves: boolean;
+}
+
+export function createFakeLocalStorage(): FakeLocalStorage {
+  const values = new Map<string, string>();
+  const fake: FakeLocalStorage = {
+    values,
+    failWrites: false,
+    failRemoves: false,
+    api: {
+      getItem: (key) => values.get(key) ?? null,
+      setItem: (key, value) => {
+        if (fake.failWrites) throw new Error('QuotaExceededError');
+        values.set(key, value);
+      },
+      removeItem: (key) => {
+        if (fake.failRemoves) throw new Error('SecurityError');
+        values.delete(key);
+      },
+    },
+  };
+  return fake;
 }

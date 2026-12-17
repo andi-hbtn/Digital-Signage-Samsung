@@ -132,6 +132,8 @@ export interface WebapisProductInfo {
   getRealModel?(): string;
   getModel?(): string;
   getFirmware?(): string;
+  /** **Nuk lexohet** derisa SAM-002 (pyetja 6) ta provojë të qëndrueshëm (ADR-018, vendimi 7). */
+  getDuid?(): string;
 }
 
 export interface WebapisApi {

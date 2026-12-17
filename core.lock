@@ -1,6 +1,6 @@
 {
   "comment": "Commit-i i Digital-Signage-LG mbi të cilin kjo depo u provua për herë të fundit (ADR-018). `npm run check:core` dështon kur shtigjet më poshtë te dosja fqinje ndryshojnë nga ky commit. Rritet vetëm pasi `npm run gate` të kalojë këtu mbi commit-in e ri.",
-  "lgCommit": "9fb19a9c91525b9d8e96b8cee221daef28daffe3",
+  "lgCommit": "92e953385bd5407b9b8618d01d31cf0b1effb600",
   "paths": [
     "src/core",
     "src/ui",
@@ -11,6 +11,7 @@
     "src/platform/not-implemented.ts",
     "src/platform/safe-path.ts",
     "tools/floor-checks.mjs",
-    "tools/forbidden-apis.mjs"
+    "tools/forbidden-apis.mjs",
+    "tests/platform-conformance.ts"
   ]
 }

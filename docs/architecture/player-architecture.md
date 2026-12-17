@@ -2,9 +2,10 @@
 
 TypeScript 5 · Vite · Vitest · ES2015 bundle · no UI framework · Tizen Web Application (`.wgt`)
 
-**State (2026-12-17):** the skeleton exists (SAM-003): build, pin, gate, packaging tools and an
-adapter stub that rejects every unwritten method with the task that writes it. The adapter itself is
-`TARGET`: storage is SAM-006, identity and secrets SAM-005. The decision is ADR-018; the research behind
+**State (2026-12-17):** the skeleton exists (SAM-003): build, pin, gate and packaging tools. Storage is
+written (SAM-006, `src/platform/tizen/storage.ts`) and passes LG's conformance suite against a fake
+`tizen` global; what the real TV does is still SAM-002's to measure. Identity and secrets still reject
+with the task that writes them (SAM-005). The decision is ADR-018; the research behind
 every platform fact below is `docs/teknologjia-tizen.md`.
 
 ## What this repository owns and what it borrows
@@ -72,8 +73,10 @@ the Tizen adapter has no reason to lower it.
 | Self-update | the panel re-fetches when `sssp_config.xml` `<ver>` rises | none |
 | Power / reboot | Samsung Product API, partner certificate, later phase | none |
 
-`capabilities.localMedia` stays the single flag the core branches on. Today the stub declares `true`
-for the panel and `false` for the TV. If SAM-002 shows a retail TV can store and play local files,
+`capabilities.localMedia` stays the single flag the core branches on. Today the adapter declares
+`true` for the panel and `false` for the TV. With `false`, `download` and `mediaSrc` reject with
+`UnsupportedByPlatformError`, but state files (manifest, outboxes) are still written under
+`wgt-private`. If SAM-002 shows a retail TV refuses even that, the TV row's IndexedDB fallback applies. If SAM-002 shows a retail TV can store and play local files,
 `TIZEN_TV` reports `true` and plays offline exactly like a panel. If not,
 it runs the declared degraded mode ADR-017 defines for LG TV, with the same screen and the same report.
 
@@ -92,6 +95,19 @@ Two Tizen-specific risks get their own tests:
    measurement, not assumed.
 2. **The download callback is not the end of the bytes.** A `oncompleted` callback is followed by a
    sha256 check over the file before it is named as a blob. A truncated file must never play.
+
+How the adapter meets them today (SAM-006, `tests/tizen-storage.test.ts`):
+
+- Writes go `.part` → `flush` (+ `sync` when present) → `close` → `moveFile(…, overwrite: true)`.
+  Whether that move is atomic on the TV is `UNRESOLVED` until SAM-002.
+- `download` checks the path with `assertSafePath` before starting, cancels after 60 s without
+  progress, and removes the target on failure. The download manager renames the file (`name(1)`)
+  when the name is taken. The adapter moves it back to the requested name, and deletes it if the move
+  fails.
+- The real `ContentCache` runs over the adapter in the tests:
+  - a truncated download ends as `failed`, with no blob and no `.part`;
+  - a revision that does not fit is refused with `INSUFFICIENT_SPACE` before any download starts.
+- Free space is the `INTERNAL` storage unit's, never a removable one's.
 
 ## Packaging
 

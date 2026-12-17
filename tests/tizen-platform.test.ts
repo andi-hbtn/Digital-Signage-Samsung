@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { NotImplementedError } from '@lg/platform/not-implemented.js';
 import { TIZEN_CAPABILITIES, createTizenPlatform } from '../src/platform/tizen/index.js';
 
 /**
@@ -8,7 +7,7 @@ import { TIZEN_CAPABILITIES, createTizenPlatform } from '../src/platform/tizen/i
  * Ajo që provohet këtu është **sinqeriteti**: çdo metodë e pashkruar refuzon asinkronisht dhe e emërton
  * task-un, në vend që të kthejë një vlerë bosh që kalon provat dhe dështon në TV.
  */
-describe('adapteri Tizen (skelet)', () => {
+describe('adapteri Tizen — aftësitë dhe ajo që ende refuzon', () => {
   it('raporton llojin që i kërkohet — serveri e sheh si TIZEN_*', () => {
     expect(createTizenPlatform('TIZEN_SIGNAGE').kind).toBe('TIZEN_SIGNAGE');
     expect(createTizenPlatform('TIZEN_TV').kind).toBe('TIZEN_TV');
@@ -27,13 +26,6 @@ describe('adapteri Tizen (skelet)', () => {
   it('asnjë nuk vetë-instalon paketa — paneli e bën me sssp_config.xml', () => {
     expect(TIZEN_CAPABILITIES.TIZEN_SIGNAGE.selfUpdate).toBe(false);
     expect(TIZEN_CAPABILITIES.TIZEN_TV.selfUpdate).toBe(false);
-  });
-
-  it('ruajtja refuzon me SAM-006, jo me vlerë bosh', async () => {
-    const platform = createTizenPlatform('TIZEN_SIGNAGE');
-    await expect(platform.storage.exists('/x')).rejects.toBeInstanceOf(NotImplementedError);
-    await expect(platform.storage.download('https://x/y', '/y', {})).rejects.toThrow(/SAM-006/);
-    await expect(platform.storage.freeSpaceBytes()).rejects.toThrow(/SAM-006/);
   });
 
   it('identiteti dhe sekretet refuzojnë me SAM-005', async () => {

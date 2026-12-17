@@ -21,7 +21,10 @@
     // Bërthama e përbashkët (ADR-018): lexohet nga dosja fqinje, e fiksuar nga `core.lock`.
     // Kurrë me shteg relativ `../Digital-Signage-LG/...`: rregulli i ESLint-it e ndalon, që çdo
     // import i LG-së të kalojë nga ky alias dhe të mbulohet nga `check:core`.
-    "paths": { "@lg/*": ["../Digital-Signage-LG/src/*"] }
+    "paths": {
+      "@lg/*": ["../Digital-Signage-LG/src/*"],
+      "@lg-tests/*": ["../Digital-Signage-LG/tests/*"]
+    }
   },
   "include": ["src", "tests", "vite.config.ts", "vitest.config.ts"]
 }

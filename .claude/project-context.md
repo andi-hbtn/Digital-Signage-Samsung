@@ -2,6 +2,19 @@
 
 The operational index: what is done, what is measured, what is blocked. Newest first.
 
+**SAM-006 IN_PROGRESS** (2026-12-17, dega `sam-006-ruajtja`). **2/14 DONE, 14,3 %.**
+- `TizenStorage` (`src/platform/tizen/storage.ts`) mbi API-në 5.0 të skedarëve, `tizen.download` dhe
+  `systeminfo`. Gjithçka nën `wgt-private`.
+- Suita e konformitetit e LG-së ekzekutohet këtu për të dy produktet, me `tizen` të rremë
+  (`tests/fake-tizen.ts`). `ContentCache` e vërtetë mbi adapterin: shkarkimi i cunguar nuk bëhet
+  blob; revizioni që nuk nxë refuzohet pa asnjë shkarkim.
+- 4 prova negative. Porta ✓, **77/77**.
+- **LG-040** te LG-ja (`92e9533`): suita linte «Unhandled Rejection» kur një refuzim zgjat një
+  makrodetyrë. `core.lock` → `92e9533`, 11 shtigje (`tests/platform-conformance.ts` i ri, nën alias-in
+  `@lg-tests/*`).
+- **Mbetet:** 24 orë pa rrjet dhe raporti i pajisjes (SAM-002). Atomiciteti i `moveFile` dhe `file://`
+  te `<video>` mbeten `UNRESOLVED`.
+
 **SAM-004 DONE** (2026-12-17). **2/14 task-e, 14,3 %.** Backend-i: TASK-903 te `digital-signage`, dega
 `task-903-platformat-tizen`.
 - `devices.platform` pranon `TIZEN_SIGNAGE` dhe `TIZEN_TV`; release `WGT` me `PLAYER_UPDATE_TIZEN_*`;

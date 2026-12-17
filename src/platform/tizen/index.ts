@@ -1,16 +1,18 @@
 import { createXhrTransport } from '@lg/platform/http/xhr.js';
-import { NotImplementedError } from '@lg/platform/not-implemented.js';
+import { NotImplementedError, UnsupportedByPlatformError } from '@lg/platform/not-implemented.js';
 import type { Platform, PlatformCapabilities, PlatformStorage } from '@lg/platform/types.js';
+import { TizenStorage } from './storage.js';
+import type { TizenApi } from './tizen-api.js';
 
 /**
- * Adapteri Tizen — një për të dy produktet Samsung, me aftësitë sipas `kind`. **Skelet (SAM-003).**
+ * Adapteri Tizen — një për të dy produktet Samsung, me aftësitë sipas `kind`.
+ *
+ * - ruajtja: `tizen.filesystem` + `tizen.download` nën `wgt-private` (`storage.ts`, SAM-006);
+ * - identiteti dhe sekretet (`webapis.productinfo`, `wgt-private`) — SAM-005, ende refuzojnë.
  *
  * Çdo metodë që ende nuk është shkruar e refuzon **asinkronisht** me task-un që e zbaton, si
  * adapteri SCAP i LG-së: një vlerë bosh do kalonte provat dhe do dështonte në TV, ku nuk ka
  * debugger.
- *
- * - ruajtja (`tizen.filesystem` + `tizen.download`) — SAM-006;
- * - identiteti dhe sekretet (`webapis.productinfo`, `wgt-private`) — SAM-005.
  */
 export type TizenKind = 'TIZEN_SIGNAGE' | 'TIZEN_TV';
 
@@ -33,22 +35,40 @@ export const TIZEN_CAPABILITIES: Record<TizenKind, PlatformCapabilities> = {
 const notYet = (what: string, task: string): Promise<never> =>
   Promise.reject(new NotImplementedError(what, task));
 
-function stubStorage(): PlatformStorage {
-  const task = 'SAM-006';
+/**
+ * Pa `tizen` (shfletues, `npm run dev` me track-un e pajisjes): çdo metodë refuzon me emër. Në TV
+ * globali ekziston gjithmonë; mungesa e tij do të thoshte paketë e ngarkuar jashtë Tizen-it.
+ */
+function unavailableStorage(): PlatformStorage {
+  const no = (): Promise<never> =>
+    Promise.reject(new UnsupportedByPlatformError('Ruajtja', '`tizen.filesystem` mungon — kjo nuk është një pajisje Tizen.'));
   return {
-    mkdir: () => notYet('tizen.filesystem.createDirectory', task),
-    exists: () => notYet('tizen.filesystem.pathExists', task),
-    stat: () => notYet('tizen.filesystem (madhësia e skedarit)', task),
-    readText: () => notYet('tizen.filesystem.openFile + readString', task),
-    readBytes: () => notYet('tizen.filesystem.openFile + readData', task),
-    writeTextAtomic: () => notYet('shkrimi atomik mbi wgt-private', task),
-    download: () => notYet('tizen.download me httpHeader', task),
-    move: () => notYet('tizen.filesystem.moveFile', task),
-    remove: () => notYet('tizen.filesystem.deleteFile', task),
-    list: () => notYet('tizen.filesystem.listDirectory', task),
-    freeSpaceBytes: () => notYet('tizen.systeminfo STORAGE', task),
-    mediaSrc: () => notYet('shtegu i skedarit për <video>', task),
+    mkdir: no,
+    exists: no,
+    stat: no,
+    readText: no,
+    readBytes: no,
+    writeTextAtomic: no,
+    download: no,
+    move: no,
+    remove: no,
+    list: no,
+    freeSpaceBytes: no,
+    mediaSrc: no,
   };
+}
+
+declare const tizen: TizenApi | undefined;
+
+function globalTizen(): TizenApi | undefined {
+  return typeof tizen === 'undefined' ? undefined : tizen;
+}
+
+export interface TizenPlatformOptions {
+  /** Injektohet te testet; në pajisje është globali `tizen`. */
+  tizen?: TizenApi;
+  /** Afati i ngecjes së një shkarkimi, ms (parazgjedhja: 60 s). */
+  downloadStallMs?: number;
 }
 
 /** Zona IANA nga motori; `UTC` kur motori nuk e jep, që ora të mos hedhë gabim. */
@@ -60,11 +80,19 @@ function timezone(): string {
   }
 }
 
-export function createTizenPlatform(kind: TizenKind): Platform {
+export function createTizenPlatform(kind: TizenKind, options: TizenPlatformOptions = {}): Platform {
+  const capabilities = TIZEN_CAPABILITIES[kind];
+  const api = options.tizen ?? globalTizen();
+  const storage = api
+    ? new TizenStorage(api, {
+        localMedia: capabilities.localMedia,
+        ...(options.downloadStallMs === undefined ? {} : { downloadStallMs: options.downloadStallMs }),
+      })
+    : unavailableStorage();
   return {
     kind,
-    capabilities: TIZEN_CAPABILITIES[kind],
-    storage: stubStorage(),
+    capabilities,
+    storage,
     // XHR, si te LG-ja: `fetch` pa `AbortController` nuk ka timeout (shih http/xhr.ts të LG-së).
     http: createXhrTransport(),
     secrets: {

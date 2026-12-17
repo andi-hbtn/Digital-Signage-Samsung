@@ -11,8 +11,9 @@ twice from one source, for two products:
 - consumer **Samsung TV** sets, installed through Developer Mode.
 
 **State (2026-12-17):** the skeleton exists (SAM-003): build, pin, gate and packaging tools, and one
-Tizen adapter that still rejects every unwritten method with the task that writes it. The technology
-choice and its sources are `docs/teknologjia-tizen.md`. The decision is ADR-018, **accepted** on
+Tizen adapter. Its storage is written (SAM-006) and passes LG's conformance suite against a fake
+`tizen` (`tests/fake-tizen.ts`); identity and secrets still reject with the task that writes them.
+The technology choice and its sources are `docs/teknologjia-tizen.md`. The decision is ADR-018, **accepted** on
 2026-12-17, now at `../digital-signage/docs/adr/ADR-018-samsung-tizen-player.md`.
 `tasks/MASTER_PLAN.md` holds the live state; this paragraph does not.
 
@@ -52,7 +53,7 @@ reads `acorn` from LG's `node_modules`.
 ```bash
 npm run gate              # check:core → lint → typecheck → test → both builds → check:syntax
 npm run check:core        # fails when the pinned LG paths differ from core.lock (committed or not)
-npm run test              # Vitest: pin, boundary rule, .wgt checks, adapter
+npm run test              # Vitest: pin, boundary rule, .wgt checks, adapter + LG conformance suite
 npm run dev               # Vite on :5175, LG's in-memory `web` adapter
 npm run build:signage     # → dist-signage/ (player.js, index.html, config.xml with the version)
 npm run build:tv          # → dist-tv/
@@ -62,8 +63,9 @@ npm run sssp-config       # sssp_config.xml next to build/wgt-signage/ABSignage.
 npm run install:tv -- --target <ip>[:26101]  # sdb connect + tizen install + tizen run
 ```
 
-Imports from LG go through `@lg/*` only. ESLint forbids LG's webOS adapters and relative paths into
-`Digital-Signage-LG`; `tests/boundary-rule.test.ts` proves both rules fire.
+Imports from LG go through `@lg/*` only; tests may also use `@lg-tests/*`, for LG's conformance
+suite. ESLint forbids LG's webOS adapters and relative paths into `Digital-Signage-LG`;
+`tests/boundary-rule.test.ts` proves both rules fire.
 
 Tooling:
 - VS Code with the **Tizen** extension (required base) and **Tizen TV**;

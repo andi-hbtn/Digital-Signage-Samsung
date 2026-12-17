@@ -19,3 +19,6 @@ profiles.xml
 *.log
 .buildResult/
 .sign/
+
+# Stage-i i paketimit dhe .wgt-të e prodhuara
+build/

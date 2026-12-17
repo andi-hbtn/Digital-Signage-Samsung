@@ -29,9 +29,14 @@ content.
 
 ## The core↔platform boundary
 
-`core/` must not import from `src/platform/tizen-*`. ESLint enforces it, and a test proves the rule
-fires. New platform needs become a method on `Platform`, added to every adapter in the same change.
-That covers LG's adapters and the `web` adapter too, because the interface is shared.
+The core's own rule (no platform import inside `src/core`) is LG's and runs in LG's gate. Here, ESLint
+forbids two imports, and `tests/boundary-rule.test.ts` proves each one fails:
+- LG's webOS adapters, `@lg/platform/signage` and `@lg/platform/tv`;
+- any relative path into `Digital-Signage-LG`. Everything from LG goes through `@lg/…`, so the alias,
+  the pin and this rule all see it.
+
+New platform needs become a method on `Platform`, added to every adapter in the same change. That
+covers LG's adapters and the `web` adapter too, because the interface is shared.
 
 ## Measurement over assumption
 

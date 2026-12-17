@@ -2,6 +2,17 @@
 
 The operational index: what is done, what is measured, what is blocked. Newest first.
 
+**SAM-003 DONE** (2026-12-17, dega `sam-003-skeleti`). **1/14 task-e, 7,1 %.**
+- ADR-018 u pranua nga pronari («vashdo…», «ideja është e qartë»). Paketa: `ABSignage1`.
+- Te LG-ja: **LG-038** (`TIZEN_*`, `WGT`, vetë-përditësimi sipas familjes) dhe **LG-039**
+  (`src/app/run-player.ts`). Porta e LG-së 656/656.
+- Këtu: alias `@lg/*`, `core.lock` (`9fb19a9`, 10 shtigje) + `check:core`, një adapter `src/platform/tizen`
+  që refuzon me emrin e task-ut, një `config.xml`, mjetet e paketimit (`.wgt`, `sssp_config.xml`,
+  `sdb`). Porta: 33/33 teste, dy build-et, Chromium 53 + `config.xml`.
+- Provat negative: pin-i rrëzohet nga një ndryshim i bërthamës; rregulli i kufirit i hequr rrëzon 3 teste.
+- Gabim i kapur nga testet: `{{VERSION}}` te komenti i `config.xml` bënte që atributi të mbetej pa vulë.
+- Mbetet nga ky task: paketimi i parë i vërtetë, kur CLI-ja dhe certifikata e SAM-001 ekzistojnë.
+
 **SAM-001 IN_PROGRESS** (2026-12-17).
 - `main` është dega default, me vendim të pronarit. Çdo task merr degën e vet.
 - «Hello Tizen» (`measure/hello/`, paketa `ABSMatje01`) shfaq Tizen-in, Chromium-in, modelin,

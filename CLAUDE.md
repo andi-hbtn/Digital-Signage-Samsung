@@ -10,17 +10,18 @@ twice from one source, for two products:
 - commercial **Samsung Signage** displays, installed as a Custom App;
 - consumer **Samsung TV** sets, installed through Developer Mode.
 
-**State (2026-12-17):** plan and research only, **no code**. The technology choice and its sources
-are `docs/teknologjia-tizen.md`. The decision is a **proposal** awaiting the owner,
-`docs/adr/propozim-ADR-018-samsung-tizen-player.md`. `tasks/MASTER_PLAN.md` holds the live state; this
-paragraph does not.
+**State (2026-12-17):** the skeleton exists (SAM-003): build, pin, gate and packaging tools, and one
+Tizen adapter that still rejects every unwritten method with the task that writes it. The technology
+choice and its sources are `docs/teknologjia-tizen.md`. The decision is ADR-018, **accepted** on
+2026-12-17, `docs/adr/propozim-ADR-018-samsung-tizen-player.md` until it moves to `digital-signage`.
+`tasks/MASTER_PLAN.md` holds the live state; this paragraph does not.
 
-**The player core is not written here.** It is the LG player's TypeScript core (`src/core`, `src/ui`,
+**The player core is not written here.** It is the LG player's TypeScript core (`src/core`, `src/ui`, `src/app`,
 `src/platform/types.ts`, `src/platform/http`, `src/platform/web`), read from the sibling
 `../Digital-Signage-LG` checkout through path aliases and pinned by `core.lock`. This repository adds
 three things:
-- the two Tizen adapters;
-- `main.ts` and the two `config.xml`;
+- one Tizen adapter, `src/platform/tizen`, whose `kind` selects the capabilities;
+- `main.ts` (picks the adapter, calls LG's `startPlayer`) and one `config/config.xml` template;
 - packaging, installation and measurement tools.
 
 **What it does not own, and must never copy:**
@@ -28,7 +29,7 @@ three things:
 | Topic | Path |
 | --- | --- |
 | Player API, manifest v3, telemetry contracts | `../digital-signage/docs/contracts/` |
-| Platform decisions | `../digital-signage/docs/adr/` (ADR-017 is LG's; ADR-018 moves there once accepted) |
+| Platform decisions | `../digital-signage/docs/adr/` (ADR-017 is LG's; ADR-018, accepted, moves there with SAM-004) |
 | The core, the UI, the `Platform` interface | `../Digital-Signage-LG/src/` |
 | Backend work this player depends on | `tasks/P0/SAM-004.md` → a task in `../digital-signage/tasks/` |
 
@@ -39,23 +40,30 @@ first**.
 
 1. `docs/adr/propozim-ADR-018-samsung-tizen-player.md`, and `../digital-signage/docs/adr/ADR-017-lg-webos-player.md`
 2. `docs/teknologjia-tizen.md`: what Tizen offers, with sources, and what is still `UNRESOLVED`
-3. `docs/architecture/player-architecture.md`: the structure and the two adapters
+3. `docs/architecture/player-architecture.md`: the structure and the one adapter
 4. `.claude/project-context.md`, `.claude/rules.md`, `.claude/workflow.md`
 5. `tasks/MASTER_PLAN.md`: the phases and the next task
 
 ## Commands
 
-None yet. SAM-003 creates the skeleton. The target set, mirroring the LG repository:
+`npm ci` here **and** in `../Digital-Signage-LG`: the gate loads LG's `tools/floor-checks.mjs`, which
+reads `acorn` from LG's `node_modules`.
 
 ```bash
-npm run gate              # lint → typecheck → test → both builds → syntax floor → check:core
-npm run check:core        # fails when ../Digital-Signage-LG core/ui differ from core.lock
-npm run build:signage     # → dist-signage/
+npm run gate              # check:core → lint → typecheck → test → both builds → check:syntax
+npm run check:core        # fails when the pinned LG paths differ from core.lock (committed or not)
+npm run test              # Vitest: pin, boundary rule, .wgt checks, adapter
+npm run dev               # Vite on :5175, LG's in-memory `web` adapter
+npm run build:signage     # → dist-signage/ (player.js, index.html, config.xml with the version)
 npm run build:tv          # → dist-tv/
-npm run package:tv        # tizen package -t wgt -s <profile>, then verify the .wgt
-npm run sssp-config       # sssp_config.xml with <ver> and the exact <size>, for panels
-npm run install:tv -- --target <ip>:26101   # sdb connect + tizen install + tizen run
+npm run check:syntax      # LG's Chromium 53 gate + config.xml against package.json
+API_BASE_URL=https://… npm run package:tv   # tizen package -t wgt -s absignage, then verify the .wgt
+npm run sssp-config       # sssp_config.xml next to build/wgt-signage/ABSignage.wgt: <ver>, <size>, sha256
+npm run install:tv -- --target <ip>[:26101]  # sdb connect + tizen install + tizen run
 ```
+
+Imports from LG go through `@lg/*` only. ESLint forbids LG's webOS adapters and relative paths into
+`Digital-Signage-LG`; `tests/boundary-rule.test.ts` proves both rules fire.
 
 Tooling:
 - VS Code with the **Tizen** extension (required base) and **Tizen TV**;

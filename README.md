@@ -1,14 +1,20 @@
 # Digital-Signage-Samsung
 
-Player-i Samsung **Tizen** i platformës Digital Signage. **Ende pa kod.** Ka planin, hulumtimin dhe
-propozimin e vendimit. Skeleti ndërtohet me **SAM-003**, pasi pronari të miratojë ADR-018.
+Player-i Samsung **Tizen** i platformës Digital Signage. Ka skeletin (SAM-003): build, pin mbi bërthamën
+e LG-së, portën dhe mjetet e paketimit. Adapteri Tizen ende refuzon çdo metodë të pashkruar me emrin e
+task-ut që e shkruan (SAM-005, SAM-006).
+
+```bash
+npm ci                        # edhe te ../Digital-Signage-LG: porta lexon mjetet e saj
+npm run gate                  # check:core → lint → typecheck → test → dy build-et → check:syntax
+```
 
 ## Ku është çfarë
 
 | Çfarë | Ku |
 | --- | --- |
 | Çfarë teknologjie dhe pse, me burime | `docs/teknologjia-tizen.md` |
-| **Vendimi (propozim)** | `docs/adr/propozim-ADR-018-samsung-tizen-player.md` |
+| **Vendimi (pranuar 2026-12-17)** | `docs/adr/propozim-ADR-018-samsung-tizen-player.md` (zhvendoset te `digital-signage` me SAM-004) |
 | Arkitektura e player-it | `docs/architecture/player-architecture.md` |
 | Rrugëtimi dhe 14 task-et | `tasks/MASTER_PLAN.md`, `tasks/P0/` … `tasks/P6/` |
 | Gjendja, rregullat, cikli | `.claude/project-context.md`, `.claude/rules.md`, `.claude/workflow.md` |
@@ -30,4 +36,6 @@ propozimin e vendimit. Skeleti ndërtohet me **SAM-003**, pasi pronari të mirat
 
 - `certs/` dhe çdo `*.p12` **nuk commit-ohen**. Certifikata e autorit ruhet nga pronari si `keystore`-i
   i Android-it: pa të, asnjë pajisje nuk përditësohet më.
-- Dyshemeja e propozuar: **Tizen 5.0 (modelet 2019), Chromium M63**.
+- Dyshemeja: **Tizen 5.0 (modelet 2019), Chromium M63**. Porta mban kufirin më të ulët të LG-së
+  (Chromium 53), se bundle-i është kryesisht bërthama e përbashkët.
+- Paketa: **`ABSignage1`**, app-i `ABSignage1.Player`. Nuk ndryshon më pas instalimit të parë.

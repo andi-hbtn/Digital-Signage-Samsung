@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Paketa e player-it Samsung (ADR-018). Atributin `version` e vulos build-i nga package.json.
+
+  - Paketa `ABSignage1` (10 shenja alfanumerike, rregull i Tizen-it) NUK ndryshon më pas
+    instalimit të parë: një app përditësohet vetëm nga një paketë me të njëjtën ID dhe të
+    njëjtën certifikatë autori.
+  - `required_version` 5.0: dyshemeja e v1 (modelet 2019, Chromium M63).
+  - Privilegjet: cilat duhen vërtet në një TV shitjeje është SAM-002 (pyetjet 1, 2, 7).
+  - `access origin="*"`: adresa e API-s vjen në kohë ndërtimi; pa këtë, kërkesat bllokohen në heshtje.
+-->
+<widget xmlns="http://www.w3.org/ns/widgets" xmlns:tizen="http://tizen.org/ns/widgets"
+        id="http://andibevapi.com/ABSignage1" version="{{VERSION}}" viewmodes="maximized">
+    <tizen:application id="ABSignage1.Player" package="ABSignage1" required_version="5.0"/>
+    <tizen:profile name="tv-samsung"/>
+    <name>ABSignage</name>
+    <content src="index.html"/>
+    <feature name="http://tizen.org/feature/screen.size.all"/>
+    <tizen:privilege name="http://tizen.org/privilege/internet"/>
+    <tizen:privilege name="http://tizen.org/privilege/filesystem.read"/>
+    <tizen:privilege name="http://tizen.org/privilege/filesystem.write"/>
+    <tizen:privilege name="http://tizen.org/privilege/mediastorage"/>
+    <tizen:privilege name="http://tizen.org/privilege/download"/>
+    <tizen:privilege name="http://developer.samsung.com/privilege/productinfo"/>
+    <access origin="*" subdomains="true"/>
+    <tizen:setting screen-orientation="landscape" context-menu="disable" background-support="disable"
+                   encryption="disable" install-location="auto" hwkey-event="enable"/>
+</widget>

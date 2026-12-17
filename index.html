@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html lang="sq">
+  <head>
+    <meta charset="utf-8" />
+    <title>ABSignage Samsung</title>
+    <!--
+      Biblioteka e Samsung-ut (`webapis.productinfo` për DUID-in, modelin, firmware-in). Ekziston
+      vetëm në TV dhe emulator; në shfletues kthen 404 dhe adapteri e thotë. `defer`, që të
+      ekzekutohet para player.js-it, që vjen pas saj me `defer` po ashtu.
+    -->
+    <script src="$WEBAPIS/webapis/webapis.js" defer></script>
+  </head>
+  <body style="margin:0;background:#0f172a">
+    <div id="app"></div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

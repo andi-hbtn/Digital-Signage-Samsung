@@ -2,7 +2,12 @@
 
 ## Status
 
-**PROPOSED** (2026-12-17). Not accepted, not implemented.
+**ACCEPTED** (2026-12-17), by the owner: «vashdo me taskun e radhës», then «mos ndalo derisa të
+mbarojnë task-et… ideja është e qartë se çfarë do duhet të bëjmë». Read as acceptance of this proposal,
+with `ABSignage1` as the package id. The owner can still reverse it; nothing here has been pushed.
+
+Implemented so far: LG-038 and LG-039 in `Digital-Signage-LG`, and the skeleton here (SAM-003).
+Refined during SAM-003: **one** Tizen adapter instead of two (decision 2).
 
 This file sits in `Digital-Signage-Samsung` only while it is a proposal. Platform decisions live in
 `../digital-signage/docs/adr/` (`docs/adr/README.md` here explains the two levels). Once the owner
@@ -56,23 +61,27 @@ already exists and is proven.
 
 `Digital-Signage-Samsung` holds three things:
 
-- the two Tizen adapters, `platform/tizen-signage` and `platform/tizen-tv`;
-- its own `main.ts`, `config.xml` and packaging tools;
+- one Tizen adapter, `src/platform/tizen`, whose `kind` (`TIZEN_SIGNAGE` or `TIZEN_TV`) selects the
+  capabilities. Both products expose the same public `tizen.*` APIs, so two modules would only be two
+  places to keep in step. The partner-only Product API, when it comes (SAM-011), sits behind an
+  optional `Platform` member, as `power` does on LG;
+- its own `main.ts`, one `config.xml` template and packaging tools;
 - its plan and docs.
 
-It takes `src/core`, `src/ui`, `src/platform/types.ts`, `src/platform/http` and the in-memory `web`
-adapter from the sibling `../Digital-Signage-LG` checkout. Sharing works like this:
+It takes `src/core`, `src/ui`, `src/app` (the player wiring), `src/platform/types.ts`,
+`src/platform/http`, the in-memory `web` adapter and the engine gate `tools/floor-checks.mjs` from the
+sibling `../Digital-Signage-LG` checkout. Sharing works like this:
 
 - **Path aliases in Vite and `tsconfig`.** No files are copied.
 - **A pin.** `core.lock` holds the LG commit this repository was last verified against. The gate
   fails when those paths in the sibling differ from that commit. This is the same "one copy, read from
   the sibling" rule the project already uses for `schedule-vectors.json` (TASK-886).
-- **Three small changes in the LG repository.** These widen the three coupled places from Context:
-  - `PlatformKind` and `PlatformName` gain `TIZEN_SIGNAGE` and `TIZEN_TV`;
-  - `UpdatePackageKind` gains `WGT`;
-  - the activation mapping becomes a lookup.
-
-  This is one LG task, behaviour-neutral for LG and proven by LG's own gate.
+- **Two small tasks in the LG repository**, behaviour-neutral for LG and proven by LG's own gate:
+  - **LG-038** widens the three coupled places from Context: `PlatformKind` and `PlatformName` gain
+    `TIZEN_SIGNAGE` and `TIZEN_TV`, `UpdatePackageKind` gains `WGT`, the activation mapping becomes a
+    lookup, and self-update accepts only its own family's package;
+  - **LG-039** moves the whole wiring out of LG's `main.ts` into `src/app/run-player.ts`
+    (`startPlayer(createPlatform, config)`), so Samsung's `main.ts` picks an adapter and nothing else.
 
 A copy was rejected. `ScheduleEvaluator.kt` and `schedule.ts` already show what two copies cost:
 every fix twice, or two screens choosing different campaigns.

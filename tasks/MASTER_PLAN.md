@@ -3,7 +3,8 @@
 The roadmap for this repository. It must reflect **actual repository state**, not intent. If it
 disagrees with the filesystem, the filesystem is right and this file is stale.
 
-Last updated: 2026-12-17 (SAM-001 IN_PROGRESS: «hello Tizen», udhëzuesi i certifikatës, instaluesi zyrtar
+Last updated: 2026-12-17 (SAM-003 DONE: skeleti mbi bërthamën e LG-së, porta jeshile, ADR-018 i pranuar,
+LG-038 dhe LG-039 te depoja e LG-së). Para kësaj: 2026-12-17 (SAM-001 IN_PROGRESS: «hello Tizen», udhëzuesi i certifikatës, instaluesi zyrtar
 i CLI-së i gjetur dhe i lexuar; instalimi pret lejen. `main` është dega default). Para kësaj: 2026-12-17
 (plani i parë: 14 task-e).
 
@@ -19,7 +20,7 @@ platforma, sepse Samsung-u, si LG-ja, ka dy produkte:
   publike, ndaj **mund** të luajnë offline. Kjo mbetet `UNRESOLVED` derisa ta provojë SAM-002.
 
 Një player web (`.wgt`), mbi **bërthamën TypeScript të LG-së**, të ndarë dhe jo të kopjuar (ADR-018,
-propozim). Ky depo shton vetëm adapterët Tizen, paketimin dhe matjet. Besueshmëria para veçorive: një
+pranuar më 2026-12-17). Ky depo shton vetëm adapterët Tizen, paketimin dhe matjet. Besueshmëria para veçorive: një
 ekran që luan gabim është bug; një ekran që nuk luan asgjë është katastrofë.
 
 ## Terminology
@@ -31,7 +32,7 @@ nuk varet nga dosja. ID-të janë `SAM-0xx`, të dallueshme nga `TASK-0xx` (`dig
 ## Phase Overview
 
 ```text
-P0 → IN_PROGRESS  Baza: mjetet, matjet, skeleti, backend-i  (1 in progress, 3 TODO)
+P0 → IN_PROGRESS  Baza: mjetet, matjet, skeleti, backend-i  (1 done, 1 in progress, 2 TODO)
 P1 → TODO   Protokolli: çiftimi, identiteti, sekretet  (1 TODO)
 P2 → TODO   Përmbajtja: ruajtja lokale                 (1 TODO)
 P3 → TODO   Luajtja: zonat, dekoderat, AVPlay           (2 TODO)
@@ -40,8 +41,9 @@ P5 → TODO   Platformat: TV, panel                       (1 TODO, 1 blocked)
 P6 → TODO   Terreni: instalimi, 24/7, dyqani            (3 TODO)
 ```
 
-Asnjë rresht kodi ende. Rruga kritike: **SAM-001 → SAM-002** (matjet vendosin offline apo jo) dhe
-**ADR-018 → SAM-003** (skeleti mbi bërthamën e LG-së). Të dyja nisin me pronarin.
+Skeleti ekziston (SAM-003): build, pin, porta dhe mjetet e paketimit, me një adapter që ende refuzon.
+Rruga kritike tani: **SAM-001 → SAM-002** (matjet vendosin offline apo jo), që nis me pronarin, dhe
+**SAM-004** (backend-i), që nuk pret askënd.
 
 ---
 
@@ -57,7 +59,7 @@ shitësi.
 - backend-i që njeh `TIZEN_*`.
 
 **Tasks:** 4. SAM-001, SAM-002, SAM-003, SAM-004.
-**Depends on:** pronari (llogaria Samsung, TV në Developer Mode, miratimi i ADR-018).
+**Depends on:** pronari (llogaria Samsung, TV në Developer Mode). ADR-018 u pranua më 2026-12-17.
 **Exit criterion:** një `.wgt` i ndërtuar këtu hapet në TV-në e pronarit, dhe
 `docs/reports/tizen-tv-measurements.md` u përgjigjet nëntë pyetjeve.
 
@@ -103,20 +105,20 @@ degraduar i deklaruar.
 | --- | --- | --- | --- | --- | --- |
 | SAM-001 | P0 | Mjetet, llogaria Samsung dhe certifikatat | **IN_PROGRESS** 2026-12-17 («hello Tizen» + udhëzuesi gati; CLI-ja pret lejen; pronari: llogaria, Developer Mode, certifikata) | CRITICAL | — |
 | SAM-002 | P0 | Matjet në TV-në Samsung të pronarit (9 pyetje) | TODO | CRITICAL | SAM-001 |
-| SAM-003 | P0 | Skeleti dhe bërthama e përbashkët me LG-në | TODO (pret ADR-018 dhe LG-038) | HIGH | ADR-018, LG-038 ↗ |
-| SAM-004 | P0 | Backend-i njeh Samsung-un: `TIZEN_*` dhe `WGT` | TODO (punë te `digital-signage`) | CRITICAL | ADR-018 |
+| SAM-003 | P0 | Skeleti dhe bërthama e përbashkët me LG-në | **DONE** 2026-12-17 (`completed/P0/`; paketimi i parë pret SAM-001) | HIGH | ADR-018, LG-038 ↗, LG-039 ↗ |
+| SAM-004 | P0 | Backend-i njeh Samsung-un: `TIZEN_*` dhe `WGT` | TODO (punë te `digital-signage`) | CRITICAL | ADR-018 ✓ |
 | SAM-005 | P1 | Çiftimi, identiteti dhe sekretet në Tizen | TODO | HIGH | SAM-002, SAM-003, SAM-004 |
 | SAM-006 | P2 | Ruajtja lokale: `tizen.filesystem` + `tizen.download` | TODO | CRITICAL | SAM-002, SAM-005 |
 | SAM-007 | P3 | Luajtja: skedarë lokalë, zona, dekodera të matur | TODO | CRITICAL | SAM-002, SAM-006 |
 | SAM-008 | P3 | AVPlay si rrugë rezervë, vetëm nëse matja e kërkon | TODO (i kushtëzuar) | LOW | SAM-007 |
 | SAM-009 | P4 | Telemetria në Tizen | TODO | MEDIUM | SAM-005, SAM-006 |
-| SAM-010 | P5 | Adapteri `tizen-tv` | TODO | HIGH | SAM-005, SAM-006, SAM-007 |
-| SAM-011 | P5 | Adapteri `tizen-signage` | **BLOCKED** (paneli + partneri) | HIGH | SAM-001, SAM-006, SAM-007, SAM-012 |
+| SAM-010 | P5 | Adapteri Tizen, `TIZEN_TV` | TODO | HIGH | SAM-005, SAM-006, SAM-007 |
+| SAM-011 | P5 | Adapteri Tizen, `TIZEN_SIGNAGE` | **BLOCKED** (paneli + partneri) | HIGH | SAM-001, SAM-006, SAM-007, SAM-012 |
 | SAM-012 | P6 | Instalimi në panel me `sssp_config.xml` dhe përditësimi vetë | TODO | HIGH | SAM-001, SAM-003, SAM-004 |
 | SAM-013 | P6 | Qëndrueshmëria 24/7 | TODO | HIGH | SAM-007, SAM-009, SAM-010/011 |
 | SAM-014 | P6 | Botimi te Samsung Seller Office | TODO (vendim i pronarit) | LOW | SAM-010, SAM-013 |
 
-**Totals:** 14 tasks · 0 DONE · 1 IN_PROGRESS · 12 TODO · 1 BLOCKED → **0 %**.
+**Totals:** 14 tasks · 1 DONE · 1 IN_PROGRESS · 11 TODO · 1 BLOCKED → **7,1 %**.
 
 Numëruar nga tabela më lart më 2026-12-17:
 
@@ -128,6 +130,6 @@ awk -F'|' '/^\| SAM-/ {n++; if ($5 ~ /DONE/) d++} END {printf "%d/%d = %.1f%%\n"
 
 | Ku | Çfarë | Pse |
 | --- | --- | --- |
-| `../digital-signage/docs/adr/` | ADR-018, pasi të miratohet | vendimet e platformës jetojnë atje |
+| `../digital-signage/docs/adr/` | ADR-018 (pranuar 2026-12-17; zhvendoset me SAM-004) | vendimet e platformës jetojnë atje |
 | `../digital-signage/tasks/` | task-u i SAM-004 (migrimi `TIZEN_*`, release-i `WGT`) | kodi i backend-it është atje |
-| `../Digital-Signage-LG/tasks/` | LG-038: bërthama pranon `TIZEN_*` dhe `WGT` | bërthama e përbashkët jeton atje |
+| `../Digital-Signage-LG/tasks/` | LG-038 ✓ (`TIZEN_*`, `WGT`) · LG-039 ✓ (`src/app/run-player.ts`) | bërthama e përbashkët jeton atje |

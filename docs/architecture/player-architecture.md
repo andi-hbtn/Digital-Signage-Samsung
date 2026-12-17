@@ -2,9 +2,10 @@
 
 TypeScript 5 · Vite · Vitest · ES2015 bundle · no UI framework · Tizen Web Application (`.wgt`)
 
-**Everything here is `TARGET`.** There is no code yet; `tasks/P0/SAM-003.md` creates the skeleton.
-The decision this follows is `docs/adr/propozim-ADR-018-samsung-tizen-player.md` (a proposal until
-the owner accepts it). The research behind every platform fact below is `docs/teknologjia-tizen.md`.
+**State (2026-12-17):** the skeleton exists (SAM-003): build, pin, gate, packaging tools and an
+adapter stub that rejects every unwritten method with the task that writes it. The adapter itself is
+`TARGET`: storage is SAM-006, identity and secrets SAM-005. The decision is ADR-018; the research behind
+every platform fact below is `docs/teknologjia-tizen.md`.
 
 ## What this repository owns and what it borrows
 
@@ -12,38 +13,52 @@ the owner accepts it). The research behind every platform fact below is `docs/te
 ../Digital-Signage-LG/            (sibling checkout, pinned by core.lock)
   src/core/                       protocol · manifest v3 · schedules · cache · playback · telemetry
   src/ui/                         activation · idle · fatal · playback surface · watermark
+  src/app/run-player.ts           the whole player wiring: startPlayer(createPlatform, config) (LG-039)
   src/platform/types.ts           the Platform interface — the only seam
   src/platform/http/              XHR / fetch transports
-  src/platform/web/               in-memory adapter for dev and tests
+  src/platform/web/               in-memory adapter for `npm run dev` and tests
+  tools/floor-checks.mjs          the engine gate (syntax, APIs, script tag, API address)
 
 Digital-Signage-Samsung/          (this repository)
-├─ config/
-│  ├─ signage.config.xml          Custom App for panels
-│  └─ tv.config.xml               Developer Mode / Seller Office for consumer TVs
+├─ config/config.xml              one template for both products; the build stamps `version`
+├─ index.html                     #app + $WEBAPIS/webapis/webapis.js (defer)
 ├─ src/
-│  ├─ main.ts                     picks the adapter, wires core + ui
-│  └─ platform/
-│     ├─ tizen-common/            tizen.filesystem + tizen.download storage, identity, clock
-│     ├─ tizen-signage/           + Samsung Product API (partner) when it is needed
-│     └─ tizen-tv/                public APIs only
-├─ tools/                         build · package (.wgt) · sssp_config.xml · install (sdb) · measure
-├─ measure/                       the SAM-002 measurement app
-├─ tests/                         adapter conformance against the shared suite
+│  ├─ main.ts                     picks the adapter by track, calls startPlayer
+│  └─ platform/tizen/             one adapter; `kind` selects the capabilities
+├─ tools/                         build · check-core · check-syntax · package (.wgt) · sssp-config · install
+├─ measure/hello/                 the SAM-001/002 measurement app (ES5, no build)
+├─ tests/                         pin, boundary rule, .wgt checks, adapter
 ├─ core.lock                      the LG commit this repository is verified against
 └─ certs/                         NOT in git — author.p12, distributor.p12, profile
 ```
 
-Nothing from the LG tree is copied. Vite and `tsconfig` resolve `@core`, `@ui` and `@platform-shared`
-to the sibling checkout. `npm run check:core` fails when those paths differ from the commit in
-`core.lock`, so a Samsung build can never silently run an LG core nobody tested it against.
+Nothing from the LG tree is copied. Vite, Vitest and `tsconfig` resolve one alias, `@lg/*`, to
+`../Digital-Signage-LG/src/*`; the tools load LG's `floor-checks.mjs` from the same checkout, which is
+why LG must be installed (`npm ci` there). `npm run check:core` fails when any pinned path differs from
+the commit in `core.lock` — committed, uncommitted or untracked — so a Samsung build can never silently
+run an LG core nobody tested it against.
 
-**The core must not import from `src/platform/tizen-*`.** This is the same ESLint rule and test as in
-the LG repository. The Samsung adapters implement the shared `Platform` interface. They never extend
-the core from this side.
+**Two imports are forbidden here**, by an ESLint rule that `tests/boundary-rule.test.ts` proves fails:
+LG's webOS adapters (`@lg/platform/signage`, `@lg/platform/tv`), and any relative path into
+`Digital-Signage-LG`, which would bypass the alias, the pin and the rule. The core's own rule (no
+platform imports inside `src/core`) is LG's and runs there.
 
-## The two adapters
+**One adapter, not three.** The first plan had `tizen-common`, `tizen-signage` and `tizen-tv`. Both
+products expose the same public `tizen.*` APIs; what differs is a capability table and, later, the
+partner-only Product API on panels. A `kind` argument carries that difference without a second module
+that would have to be kept in step. If the Product API arrives (SAM-011), it goes behind an optional
+`Platform` member, as `power` is on LG.
 
-| Concern | `tizen-signage` | `tizen-tv` |
+**One `config.xml`, not two.** The package id, privileges and floor are the same for both products.
+Two copies would be two places for the version to drift.
+
+**Engine floor.** The Samsung floor is Tizen 5.0 (Chromium M63). The build and the gate hold LG's
+stricter Chromium 53 floor, because the bundle is mostly the shared core, which must hold it anyway;
+the Tizen adapter has no reason to lower it.
+
+## The adapter, by `kind`
+
+| Concern | `TIZEN_SIGNAGE` | `TIZEN_TV` |
 | --- | --- | --- |
 | `kind` | `TIZEN_SIGNAGE` | `TIZEN_TV` |
 | Files | `tizen.filesystem` under `wgt-private` (5.0 API: `openFile`, `createDirectory`, `listDirectory`, `moveFile`, `deleteFile`) | the same, **if SAM-002 proves it on a retail TV**, otherwise IndexedDB with no media store, as LG TV |
@@ -57,8 +72,9 @@ the core from this side.
 | Self-update | the panel re-fetches when `sssp_config.xml` `<ver>` rises | none |
 | Power / reboot | Samsung Product API, partner certificate, later phase | none |
 
-`capabilities.localMedia` stays the single flag the core branches on. If SAM-002 shows a retail TV can
-store and play local files, `tizen-tv` reports `true` and plays offline exactly like a panel. If not,
+`capabilities.localMedia` stays the single flag the core branches on. Today the stub declares `true`
+for the panel and `false` for the TV. If SAM-002 shows a retail TV can store and play local files,
+`TIZEN_TV` reports `true` and plays offline exactly like a panel. If not,
 it runs the declared degraded mode ADR-017 defines for LG TV, with the same screen and the same report.
 
 ## Core invariants
@@ -66,8 +82,8 @@ it runs the declared degraded mode ADR-017 defines for LG TV, with the same scre
 The invariants are unchanged. They are the LG core's and are tested there: atomic staging, boundary
 commits, sha256 before play, quarantine over deletion, refcounted revisions, atomic writes, safe paths,
 free space checked before staging, decoders budgeted. What this repository adds is the proof that each
-invariant holds **through the Tizen adapter**. That is the job of the conformance suite against
-`tizen-common` with a fake `tizen` global, and then the hardware checklist.
+invariant holds **through the Tizen adapter**. That is the job of LG's conformance suite run against
+`src/platform/tizen` with a fake `tizen` global, and then the hardware checklist.
 
 Two Tizen-specific risks get their own tests:
 
@@ -80,29 +96,37 @@ Two Tizen-specific risks get their own tests:
 ## Packaging
 
 ```bash
-npm run build:signage && npm run package:signage   # tizen package -t wgt -s <profile> → .wgt
-npm run sssp-config                                # sssp_config.xml with <ver> and the exact <size>
-npm run build:tv && npm run package:tv
-npm run install:tv -- --target <ip>:26101          # sdb connect + tizen install + tizen run
+npm run gate                                       # check:core → lint → typecheck → test → both builds → check:syntax
+API_BASE_URL=https://… npm run build:signage && npm run package:signage   # → build/wgt-signage/ABSignage.wgt
+npm run sssp-config                                # sssp_config.xml next to it: <ver>, exact <size>, sha256
+API_BASE_URL=https://… npm run build:tv && npm run package:tv              # → build/wgt-tv/ABSignage.wgt
+npm run install:tv -- --target <ip>[:26101]        # sdb connect + tizen install + tizen run
 ```
 
-- The package id is **10 alphanumeric characters**. The application id is `<package>.<Name>`. The value
-  is chosen in SAM-003 and never changed afterwards: an installed app is updated only by a package
+- The package id is **`ABSignage1`** (10 alphanumeric characters), the application id
+  `ABSignage1.Player`. It is never changed afterwards: an installed app is updated only by a package
   with the same id **and** the same author certificate.
 - `<access origin>` lists the API host. Whether the API must also answer CORS for a packaged app is
   `UNRESOLVED` (SAM-002, question 4). If it must, that is a backend task. It is not a reason to widen
   CORS by guessing.
-- `package:*` verifies the produced `.wgt` the way LG verifies its IPK: unzip, parse the bundled JS
-  at the floor, and check the signature files exist. A failure renames the file to `.wgt.rejected`.
+- `package:*` verifies the produced `.wgt` the way LG verifies its IPK, with a ZIP reader in
+  `tools/wgt-checks.mjs` (no external `unzip`, CRC checked): `config.xml` against `package.json`, the
+  entry tag, every `.js` at the floor, no local API address, and both signature files present. A
+  failure renames the file to `.wgt.rejected`.
+- `<ver>` in `sssp_config.xml` is `major·10000 + minor·100 + patch` from `package.json`. How a panel
+  compares it (number, string, or "different") is `UNRESOLVED` until SAM-012; an always-rising integer
+  is correct under all three.
 
 ## Testing
 
 | Layer | Where | What it proves |
 | --- | --- | --- |
 | Core | the LG repository's Vitest suite | schedules, manifest, cache, outbox, playback |
-| Adapter conformance | here, Vitest with a fake `tizen` / `webapis` global | `tizen-common` honours `Platform` the same way `web` does |
+| Adapter | here, Vitest with a fake `tizen` / `webapis` global | the adapter honours `Platform` the same way `web` does (today: the stub refuses honestly) |
+| Boundary | `tests/boundary-rule.test.ts` | no webOS adapter and no relative path into LG |
+| Package | `tests/wgt-checks.test.mjs`, then `package:*` on the real `.wgt` | `config.xml`, `sssp_config.xml`, ZIP integrity |
 | Pin | `check:core` | this build runs the core that was tested |
-| Bundle floor | the LG syntax gate, reused | no syntax or API newer than the floor reaches a TV |
+| Bundle floor | `check:syntax`, LG's `floor-checks.mjs` loaded from the sibling | no syntax or API newer than the floor reaches a TV |
 | Device | `docs/reports/`, model + firmware + Tizen version | what only hardware answers |
 
 ## Parity

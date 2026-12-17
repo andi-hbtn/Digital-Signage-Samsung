@@ -1,0 +1,27 @@
+{
+  "compilerOptions": {
+    // Opsionet janë ato të `Digital-Signage-LG/tsconfig.json`, një për një: bërthama e tij
+    // kompilohet këtu si pjesë e programit, dhe duhet të kalojë me të njëjtat rregulla që kalon atje.
+    // ES2015: dyshemeja e bundle-it mbetet ajo e LG-së (Chromium 53), nën Tizen 5.0 (Chromium 63).
+    "target": "ES2015",
+    "lib": ["ES2015", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "types": ["node"],
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "noImplicitOverride": true,
+    "noFallthroughCasesInSwitch": true,
+    "exactOptionalPropertyTypes": true,
+    "verbatimModuleSyntax": true,
+    "isolatedModules": true,
+    "skipLibCheck": true,
+    "noEmit": true,
+    "forceConsistentCasingInFileNames": true,
+    // Bërthama e përbashkët (ADR-018): lexohet nga dosja fqinje, e fiksuar nga `core.lock`.
+    // Kurrë me shteg relativ `../Digital-Signage-LG/...`: rregulli i ESLint-it e ndalon, që çdo
+    // import i LG-së të kalojë nga ky alias dhe të mbulohet nga `check:core`.
+    "paths": { "@lg/*": ["../Digital-Signage-LG/src/*"] }
+  },
+  "include": ["src", "tests", "vite.config.ts", "vitest.config.ts"]
+}

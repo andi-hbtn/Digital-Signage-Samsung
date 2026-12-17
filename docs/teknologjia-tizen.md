@@ -1,0 +1,178 @@
+# Teknologjia për player-in Samsung Tizen
+
+Hulumtuar më 2026-12-17, para çdo rreshti kodi. Këtu shënohet çdo fakt me burimin e vet. Kur burimi
+është vetë Samsung-u, shkruhet **[zyrtar]**. Kur është një shitës tjetër ose një shkrim personal,
+shkruhet **[i tretë]**. Çdo gjë që nuk u verifikua mbahet si `UNRESOLVED` dhe ka një matje kundër saj
+te `tasks/P0/SAM-002.md`.
+
+## Përgjigja e shkurtër
+
+| Shtresa | Zgjedhja | Pse |
+| --- | --- | --- |
+| Lloji i app-it | **Tizen Web Application**: HTML5 + JavaScript, e paketuar si `.wgt` | Punon në çdo TV dhe panel Samsung që nga 2017. Panelet e pranojnë një «Custom App» vetëm si web app (`webtype tizen`). Na lejon të ripërdorim bërthamën e LG-së. |
+| Gjuha dhe ndërtimi | **TypeScript 5 + Vite + Vitest**, pa framework UI | E njëjta si LG-ja ([ADR-017](../../digital-signage/docs/adr/ADR-017-lg-webos-player.md)). Bërthama provohet në Node, me mijëra raste në sekonda. |
+| Bërthama | **E përbashkët me `Digital-Signage-LG`**, jo kopje | Protokolli, manifesti v3, oraret, cache-i, zonat, buxheti i dekoderëve dhe outbox-et janë shkruar dhe provuar një herë. Vendimi i propozuar: [ADR-018](adr/propozim-ADR-018-samsung-tizen-player.md). |
+| Dyshemeja e shfletuesit | **Tizen 5.0 (modelet 2019), Chromium M63** për v1 | E sipër dyshemesë Chromium 53 të LG-së, ndaj e njëjta portë sintakse vlen. Nga 5.0 ka edhe një API të vetme skedarësh. Shih «Dyshemeja» më poshtë. |
+| Video dhe imazhe | **`<video>` / `<img>` të HTML5** | Rruga që bërthama dhe UI-ja e LG-së përdorin tashmë. AVPlay mbetet rrugë rezervë, vetëm nëse një matje e kërkon. |
+| Media lokale | **`tizen.filesystem` + `tizen.download`** te `wgt-private` | Të dyja janë privilegje **publike** **[zyrtar]**. Nëse matja e konfirmon, edhe TV-ja e zakonshme Samsung luan offline. Kjo është dallimi më i madh nga LG TV. |
+| Veglat | **VS Code** + zgjerimi **Tizen** + **Tizen TV**, **Tizen CLI** (`tizen`) dhe **`sdb`** | Samsung e rekomandon VS Code-in. Tizen Studio po del nga përdorimi. |
+| Firma | **Samsung Certificate Extension**: profil me certifikatë autori + distributori me DUID-in e çdo pajisjeje | Pa firmë, `.wgt`-ja refuzohet edhe në Developer Mode **[i tretë]**. |
+| Backend-i | Platformat e reja **`TIZEN_SIGNAGE`**, **`TIZEN_TV`** dhe paketa **`WGT`** | Kolona `devices.platform` është ENUM me tri vlera. Pa migrim, serveri e refuzon pajisjen. Shih `tasks/P0/SAM-004.md`. |
+
+## Dy platforma Samsung, si te LG-ja
+
+| | **Samsung Signage** (panel komercial) | **Samsung TV** (Smart TV i zakonshëm) |
+| --- | --- | --- |
+| API e platformës | Samsung Product API `webapis.js` (Tizen 6.5+), më parë SSSP `b2bapis.js`. **Të gjitha me privilegj partneri** **[zyrtar]** | Tizen Web Device API publike (`tizen.*`) dhe `webapis` publike |
+| Skedarë lokalë | `tizen.filesystem` (publik) | `tizen.filesystem` (publik): **a lejohet vërtet në një TV shitjeje: `UNRESOLVED`** |
+| Shkarkim në disk | `tizen.download` (publik), me `httpHeader` | i njëjti: `UNRESOLVED` në TV |
+| Instalimi | «Custom App» nga URL Launcher / App Management me `sssp_config.xml`, ose USB te `SSSP/` **[i tretë]** | Developer Mode + `sdb` / `tizen install` **[zyrtar]** |
+| Nisja vetë pas rrymës | **Po**, për app-in e instaluar si Custom App. **Jo** për atë të instaluar me `sdb` **[i tretë]** | Pa API. Cilësimi «Autorun Last App» i TV-së: `UNRESOLVED` |
+| Përditësimi vetë | Rritet `<ver>` te `sssp_config.xml` dhe paneli e shkarkon **[i tretë]**. Kur kontrollon: `UNRESOLVED` | Pa rrugë pa ndërhyrje: riinstalim ose dyqani (Seller Office) |
+| Certifikata | Distributor me privilegj **Partner** për Custom App **[i tretë, Tizen 8.0]** | Distributor me DUID-in e TV-së **[zyrtar]** |
+| Video njëkohësisht | Samsung ka udhëzues «Simultaneous Video Playback» vetëm për Signage **[zyrtar, përmbajtja nuk u lexua]**: `UNRESOLVED` | `UNRESOLVED`. Buxheti nis te **1**, si te LG-ja |
+
+Dallimi kryesor nga LG-ja: te LG TV platforma **e ndalon** ruajtjen e medias («Downloading files in a
+web app to a TV device is not supported»). Te Samsung-u, API-të e skedarëve dhe të shkarkimit kanë
+privilegj **publik**. Nëse matja në një TV të vërtetë e konfirmon, TV-ja e zakonshme Samsung nuk ka
+nevojë për regjimin e degraduar që ka LG TV, dhe luan offline si Android-i.
+
+## Motori web sipas vitit të modelit [zyrtar]
+
+E njëjta tabelë vlen për TV dhe Signage (Samsung, «Web Engine Specifications»).
+
+| Viti | Tizen | Motori |
+| --- | --- | --- |
+| 2026 | 10.0 | Chromium M130 |
+| 2025 | 9.0 | Chromium M120 |
+| 2024 | 8.0 | Chromium M108 |
+| 2023 | 7.0 | Chromium M94 |
+| 2022 | 6.5 | Chromium M85 |
+| 2021 | 6.0 | Chromium M76 |
+| 2020 | 5.5 | Chromium M69 |
+| 2019 | 5.0 | Chromium M63 |
+| 2018 | 4.0 | Chromium M56 |
+| 2017 | 3.0 | Chromium M47 |
+| 2016 | 2.4 | WebKit |
+
+### Dyshemeja
+
+- **Tizen 3.0 (M47) del jashtë.** Chromium 47 nuk ka destrukturim, parametra me vlerë fillestare apo
+  `class` (të gjitha erdhën te 49). Do duhej një ndërtim ES5 vetëm për modelet e 2017-ës.
+- **Tizen 4.0 (M56)** e kalon sintaksën ES2015 të LG-së. Por API-ja e re e skedarëve (`openFile`,
+  `createDirectory`, `listDirectory`…) ekziston vetëm që nga 5.0. Para saj ka vetëm `resolve()`, që
+  nga 5.0 është **deprecated** **[zyrtar]**. Mbështetja e 4.0 do dy rrugë skedarësh në adapter.
+- **Rekomandimi:** v1 nis te **Tizen 5.0 (2019)**, pra tetë vite modelesh (2019–2026). Modelet e 2018-ës
+  shtohen me një detyrë të veçantë vetëm nëse pronari ka në terren panele të asaj kohe.
+
+## Veglat [zyrtar, përveç kur thuhet]
+
+- **VS Code + zgjerimi «Tizen»** (bazë, i detyrueshëm) **+ «Tizen TV»**. Samsung-u e quan VS Code-in
+  mjedisin e rekomanduar. Zgjerimi ndërton, firmos me profil certifikate, paketon `.wgt` dhe nis app-in
+  në simulator, emulator ose TV. Dy faqet e Samsung-ut japin ID të ndryshme për zgjerimin
+  (`samsungtvsdk` dhe `tizensdk.tizentv`); cili është aktual verifikohet te SAM-001.
+- **TV Extension Image 10.0.0** (2026-02-26): emulatori Tizen 10.0, imazh 64-bit, Chromium M130.
+- **Tizen CLI**: `tizen package -t wgt -s <profil> -- <dosja>`, `tizen install -n <app.wgt> -s <ip>:26101`,
+  `tizen run -p <appId> -s <ip>:26101`. Instalohet nga VS Code me komandën «Tizen: Install Tizen CLI».
+  Instalimi në Linux pa VS Code: `UNRESOLVED`, provohet te SAM-001.
+- **`sdb`**: lidhja me TV-në te porta **26101**.
+- **Tizen Studio**: sipas një blogu të gushtit 2026 **[i tretë]** është «deprecated» nga Platform 10 /
+  SDK 6.5. Faqja e CLI-së te Samsung-u ende supozon Tizen Studio. Nuk ndërtojmë mbi të.
+- **Simulatori** nuk ka motorin e TV-së. Samsung-u vetë paralajmëron që prova e fundit bëhet në emulator
+  dhe në TV.
+
+## Certifikatat
+
+- Një **profil** = një certifikatë **autori** + një ose më shumë certifikata **distributori**
+  **[zyrtar]**.
+- Distributori mban **DUID-et** e pajisjeve ku lejohet instalimi. Në TV: «Menu > Support > Contact
+  Samsung > Unique Device ID» **[zyrtar]**. Sipas dy shkrimeve për panelin OH46DX, Certificate Manager
+  pret **EMUID**-in që zbulon vetë kur pajisja lidhet me `sdb`, jo «Unique Device ID»-në e menysë
+  **[i tretë]**.
+- Çdo përditësim firmoset me **të njëjtën certifikatë autori** si origjinali. Ndryshe instalimi
+  dështon **[zyrtar]**. Prandaj certifikata e autorit ruhet si `keystore`-i i Android-it: jashtë git-it,
+  me kopje rezervë.
+- Lloji i pajisjes te profili: **Samsung**, jo «Tizen». Privilegji i distributorit për Custom App në
+  panel: **Partner** **[i tretë]**. Si merret një llogari partneri Samsung: `UNRESOLVED`, te SAM-001.
+- Sa DUID mban një certifikatë distributori dhe sa zgjat ajo: `UNRESOLVED`.
+
+## Instalimi dhe nisja
+
+**TV (Developer Mode) [zyrtar]:** Smart Hub → Apps → App Settings → shtyp `12345` → Developer mode
+**On** → IP-ja e kompjuterit → rindiz. Pas kësaj: `sdb connect <ip>:26101`, pastaj `tizen install`.
+Instalimi i app-eve nga USB në Developer Mode nuk mbështetet më. Nëse app-i i instaluar kështu skadon
+(si 1000 orët e LG-së): `UNRESOLVED`.
+
+**Panel (Custom App) [i tretë, Tizen 8.0]:** `.wgt` dhe `sssp_config.xml` vendosen në të njëjtën
+dosje HTTP, dhe paneli merr URL-në e dosjes, jo të faqes:
+
+```xml
+<?xml version="1.0" encoding="UTF-8"?>
+<widget>
+  <ver>1</ver>                       <!-- rritet në çdo përditësim -->
+  <size>8337</size>                  <!-- madhësia e saktë e .wgt në bajt -->
+  <widgetname>ABSignage</widgetname> <!-- = <name> te config.xml -->
+  <webtype>tizen</webtype>
+</widget>
+```
+
+Formati ndryshon sipas firmware-it. Një burim shton edhe `<source>`. Forma `<type>url</type>` injorohet
+në heshtje në Tizen 8.0. Paneli duhet edhe: Player Selection = Custom App, Max Power Saving = Off,
+Auto Source Switching = Off.
+
+## `config.xml`: çfarë kërkon paketa
+
+- `<tizen:application id="XXXXXXXXXX.Emri" package="XXXXXXXXXX" required_version="…"/>`. Paketa ka
+  **saktësisht 10 karaktere alfanumerike** (rregull i Tizen-it).
+- `<access origin="…" subdomains="true"/>` **i detyrueshëm**. Pa të, kërkesat drejt serverit
+  bllokohen në heshtje **[i tretë]**. Nëse API-ja do edhe CORS nga një app i paketuar: `UNRESOLVED`.
+  LG-ja e anashkalon, sepse Web App Manager-i i webOS-it nuk zbaton CORS. Serveri ynë e ka CORS-in të
+  mbyllur.
+- Privilegjet e pritshme: `internet`, `filesystem.read`, `filesystem.write`, `download`, dhe
+  `productinfo` për DUID-in (niveli `UNRESOLVED`).
+
+## Video
+
+- **`<video>` i HTML5** luan formatet e zakonshme **[zyrtar]**. **AVPlay**
+  (`<object type="application/avplayer">`) shton streaming adaptiv dhe 4K. Pranon **rrugë lokale
+  absolute** dhe URI rrjeti. Pozicioni vendoset me `setDisplayRect` në koordinata 1920×1080 **[zyrtar]**.
+- Bërthama e LG-së e drejton luajtjen me `<video>`. AVPlay hyn vetëm nëse SAM-002 tregon që `<video>`
+  dështon për një rast që na duhet.
+- Sa video njëkohësisht: `UNRESOLVED`. Si te LG-ja, `maxConcurrentVideos` nis te **1** dhe rritet vetëm
+  me matje mbi një model dhe firmware të emërtuar.
+
+## Çfarë mbetet `UNRESOLVED`, dhe ku matet
+
+Të gjitha te `tasks/P0/SAM-002.md`:
+
+1. A shkarkon një app me certifikatë publike në `wgt-private` në një TV shitjeje, dhe sa hapësirë ka?
+2. A luan `<video>` një skedar nga `wgt-private`, dhe me çfarë URL-je?
+3. A kalon `Authorization: Bearer` te `httpHeader` i `tizen.download`?
+4. A do API-ja jonë CORS për një kërkesë nga `.wgt`?
+5. Sa `<video>` luajnë njëkohësisht, në TV dhe në panel?
+6. A jep `webapis.productinfo.getDuid()` një ID të qëndrueshme, dhe me çfarë privilegji?
+7. A rinis TV-ja app-in vetë pas rrymës («Autorun Last App»)?
+8. A mbijeton app-i i Developer Mode pas javësh, dhe pas fikjes së Developer Mode?
+9. Cilat veçori JS dhe formate (HEVC, VP9, AV1, WebP, AVIF) i ka modeli i provës?
+
+## Burimet
+
+Zyrtare (Samsung Developers):
+[Web Engine Specifications, TV](https://developer.samsung.com/smarttv/develop/specifications/web-engine-specifications.html) ·
+[Web Engine Specifications, Signage](https://developer.samsung.com/signage/develop/specifications/web-engine-specifications.html) ·
+[Migrating SSSP to Tizen](https://developer.samsung.com/signage/develop/guides/migrating-applications/migrating-sssp-to-tizen.html) ·
+[Filesystem API](https://developer.samsung.com/smarttv/develop/api-references/tizen-web-device-api-references/filesystem-api.html) ·
+[Download API](https://developer.samsung.com/smarttv/develop/api-references/tizen-web-device-api-references/download-api.html) ·
+[Using AVPlay](https://developer.samsung.com/smarttv/develop/guides/multimedia/media-playback/using-avplay.html) ·
+[TV Device / Developer Mode](https://developer.samsung.com/smarttv/develop/getting-started/using-sdk/tv-device.html) ·
+[Creating Certificates](https://developer.samsung.com/smarttv/develop/getting-started/setting-up-sdk/creating-certificates.html) ·
+[Command Line Interface](https://developer.samsung.com/smarttv/develop/getting-started/using-sdk/command-line-interface.html) ·
+[VS Code extension (TV)](https://developer.samsung.com/smarttv/develop/tools/additional-tools/vscode-extension-new.html) ·
+[VS Code extension (Signage)](https://developer.samsung.com/signage/develop/extension-libraries/vscode-extension.html) ·
+[TV Extension release history](https://developer.samsung.com/smarttv/develop/tools/tv-extension/release-history.html)
+
+Të treta:
+[Custom App Deployment Guide, OH46DX Tizen 8.0](https://gist.github.com/aweussom/28c7e9f06fee0eb7db91476d800cbfa0) ·
+[10 hours deploying Hello World to a Samsung commercial display](https://dev.to/tommy_leonhardsen_81d1f4e/i-spent-10-hours-deploying-hello-world-to-a-samsung-commercial-display-samsung-oh46dx-n0c) ·
+[Tizen Studio is deprecated](https://webdevstream.com/tizen-development/tizen-studio-is-deprecated-what-samsung-tv-developers-need-to-know/) ·
+[Appspace: SSSP Tizen devices](https://docs.appspace.com/latest/devices-app/configure-samsung-smart-signage-platform-sssp-tizen/)

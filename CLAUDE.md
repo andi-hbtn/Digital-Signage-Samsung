@@ -1,0 +1,79 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this
+repository.
+
+## Project
+
+Samsung **Tizen** player for the Digital Signage platform: a Tizen Web Application (`.wgt`), built
+twice from one source, for two products:
+- commercial **Samsung Signage** displays, installed as a Custom App;
+- consumer **Samsung TV** sets, installed through Developer Mode.
+
+**State (2026-12-17):** plan and research only, **no code**. The technology choice and its sources
+are `docs/teknologjia-tizen.md`. The decision is a **proposal** awaiting the owner,
+`docs/adr/propozim-ADR-018-samsung-tizen-player.md`. `tasks/MASTER_PLAN.md` holds the live state; this
+paragraph does not.
+
+**The player core is not written here.** It is the LG player's TypeScript core (`src/core`, `src/ui`,
+`src/platform/types.ts`, `src/platform/http`, `src/platform/web`), read from the sibling
+`../Digital-Signage-LG` checkout through path aliases and pinned by `core.lock`. This repository adds
+three things:
+- the two Tizen adapters;
+- `main.ts` and the two `config.xml`;
+- packaging, installation and measurement tools.
+
+**What it does not own, and must never copy:**
+
+| Topic | Path |
+| --- | --- |
+| Player API, manifest v3, telemetry contracts | `../digital-signage/docs/contracts/` |
+| Platform decisions | `../digital-signage/docs/adr/` (ADR-017 is LG's; ADR-018 moves there once accepted) |
+| The core, the UI, the `Platform` interface | `../Digital-Signage-LG/src/` |
+| Backend work this player depends on | `tasks/P0/SAM-004.md` → a task in `../digital-signage/tasks/` |
+
+If a change here reveals that a contract, an ADR or the core is wrong, **stop and fix it at its home
+first**.
+
+## Start here, in order
+
+1. `docs/adr/propozim-ADR-018-samsung-tizen-player.md`, and `../digital-signage/docs/adr/ADR-017-lg-webos-player.md`
+2. `docs/teknologjia-tizen.md`: what Tizen offers, with sources, and what is still `UNRESOLVED`
+3. `docs/architecture/player-architecture.md`: the structure and the two adapters
+4. `.claude/project-context.md`, `.claude/rules.md`, `.claude/workflow.md`
+5. `tasks/MASTER_PLAN.md`: the phases and the next task
+
+## Commands
+
+None yet. SAM-003 creates the skeleton. The target set, mirroring the LG repository:
+
+```bash
+npm run gate              # lint → typecheck → test → both builds → syntax floor → check:core
+npm run check:core        # fails when ../Digital-Signage-LG core/ui differ from core.lock
+npm run build:signage     # → dist-signage/
+npm run build:tv          # → dist-tv/
+npm run package:tv        # tizen package -t wgt -s <profile>, then verify the .wgt
+npm run sssp-config       # sssp_config.xml with <ver> and the exact <size>, for panels
+npm run install:tv -- --target <ip>:26101   # sdb connect + tizen install + tizen run
+```
+
+Tooling:
+- VS Code with the **Tizen** extension (required base) and **Tizen TV**;
+- the **Tizen CLI** (`tizen`) and `sdb`;
+- the **Samsung Certificate Extension**.
+
+Tizen Studio is being phased out, so don't build on it.
+
+## Critical rules
+
+The full list is `.claude/rules.md`.
+
+- **Never `git add -A` or `git add .`.** Stage explicit paths. Run `git status --short | grep '^ D'`
+  before every commit.
+- **`certs/` and `*.p12` are never committed.** The author certificate cannot be replaced: every update
+  must be signed with it.
+- The core is changed only in the LG repository, behind LG's gate. Never copy or patch it here.
+- An unmeasured platform number is `UNRESOLVED`. `maxConcurrentVideos` stays at 1 until a named model
+  and firmware prove otherwise.
+- Work on a branch, never directly on `main`. Commit only once the gate passes. Don't push unless asked.
+- Never quote a live secret, token, DUID list or certificate password in a document or task file.

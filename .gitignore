@@ -1,0 +1,21 @@
+node_modules/
+dist/
+dist-signage/
+dist-tv/
+dist-measure/
+*.wgt
+*.wgt.rejected
+sssp_config.xml
+
+# Materiali i firmës NUK commit-ohet (ADR-018, vendimi 9). Certifikata e autorit nuk zëvendësohet:
+# pa të, asnjë pajisje nuk përditësohet më. Kopje rezervë e mban pronari, jashtë kësaj makine.
+certs/
+*.p12
+*.pfx
+profiles.xml
+.tizen-profile*
+
+.env
+*.log
+.buildResult/
+.sign/

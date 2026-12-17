@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  «Hello Tizen» i SAM-001: provon që zinxhiri ndërtim → firmë → instalim → nisje punon në TV-në e
+  pronarit, dhe tregon në ekran çfarë TV-je është. Paketa (ABSMatje01) është e ndryshme nga ajo e
+  player-it me qëllim: instalimi i provës nuk prek kurrë player-in, dhe anasjelltas.
+  Paketa e Tizen-it ka saktësisht 10 karaktere alfanumerike.
+-->
+<widget xmlns="http://www.w3.org/ns/widgets" xmlns:tizen="http://tizen.org/ns/widgets"
+        id="http://andibevapi.com/ABSMatje01" version="0.1.0" viewmodes="maximized">
+    <tizen:application id="ABSMatje01.Matje" package="ABSMatje01" required_version="5.0"/>
+    <tizen:profile name="tv-samsung"/>
+    <name>ABSMatje</name>
+    <content src="index.html"/>
+    <feature name="http://tizen.org/feature/screen.size.all"/>
+    <!-- DUID-i, modeli dhe firmware-i. Niveli i privilegjit mbetet UNRESOLVED (SAM-002, pyetja 7):
+         nëse TV-ja e refuzon, faqja e shkruan gabimin në vend të vlerës. -->
+    <tizen:privilege name="http://developer.samsung.com/privilege/productinfo"/>
+    <tizen:privilege name="http://tizen.org/privilege/internet"/>
+    <access origin="*" subdomains="true"/>
+    <tizen:setting screen-orientation="landscape" context-menu="enable" background-support="disable"
+                   encryption="disable" install-location="auto" hwkey-event="enable"/>
+</widget>

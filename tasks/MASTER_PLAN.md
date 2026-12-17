@@ -3,8 +3,9 @@
 The roadmap for this repository. It must reflect **actual repository state**, not intent. If it
 disagrees with the filesystem, the filesystem is right and this file is stale.
 
-Last updated: 2026-12-17 (plani i parë: 14 task-e, asnjë i mbyllur; teknologjia e hulumtuar te
-`docs/teknologjia-tizen.md`; ADR-018 propozim, pret pronarin).
+Last updated: 2026-12-17 (SAM-001 IN_PROGRESS: «hello Tizen», udhëzuesi i certifikatës, instaluesi zyrtar
+i CLI-së i gjetur dhe i lexuar; instalimi pret lejen. `main` është dega default). Para kësaj: 2026-12-17
+(plani i parë: 14 task-e).
 
 ## Project Objective
 
@@ -30,7 +31,7 @@ nuk varet nga dosja. ID-të janë `SAM-0xx`, të dallueshme nga `TASK-0xx` (`dig
 ## Phase Overview
 
 ```text
-P0 → TODO   Baza: mjetet, matjet, skeleti, backend-i   (4 TODO)
+P0 → IN_PROGRESS  Baza: mjetet, matjet, skeleti, backend-i  (1 in progress, 3 TODO)
 P1 → TODO   Protokolli: çiftimi, identiteti, sekretet  (1 TODO)
 P2 → TODO   Përmbajtja: ruajtja lokale                 (1 TODO)
 P3 → TODO   Luajtja: zonat, dekoderat, AVPlay           (2 TODO)
@@ -44,7 +45,7 @@ Asnjë rresht kodi ende. Rruga kritike: **SAM-001 → SAM-002** (matjet vendosin
 
 ---
 
-### P0 — Baza · **TODO**
+### P0 — Baza · **IN_PROGRESS**
 
 **Objective:** mjetet, certifikatat dhe faktet, para se çdo vendim të mbështetet në tabelën e një
 shitësi.
@@ -100,7 +101,7 @@ degraduar i deklaruar.
 
 | ID | Phase | Title | Status | Priority | Depends on |
 | --- | --- | --- | --- | --- | --- |
-| SAM-001 | P0 | Mjetet, llogaria Samsung dhe certifikatat | TODO (pronari: llogaria, Developer Mode, certifikata) | CRITICAL | — |
+| SAM-001 | P0 | Mjetet, llogaria Samsung dhe certifikatat | **IN_PROGRESS** 2026-12-17 («hello Tizen» + udhëzuesi gati; CLI-ja pret lejen; pronari: llogaria, Developer Mode, certifikata) | CRITICAL | — |
 | SAM-002 | P0 | Matjet në TV-në Samsung të pronarit (9 pyetje) | TODO | CRITICAL | SAM-001 |
 | SAM-003 | P0 | Skeleti dhe bërthama e përbashkët me LG-në | TODO (pret ADR-018 dhe LG-038) | HIGH | ADR-018, LG-038 ↗ |
 | SAM-004 | P0 | Backend-i njeh Samsung-un: `TIZEN_*` dhe `WGT` | TODO (punë te `digital-signage`) | CRITICAL | ADR-018 |
@@ -115,7 +116,7 @@ degraduar i deklaruar.
 | SAM-013 | P6 | Qëndrueshmëria 24/7 | TODO | HIGH | SAM-007, SAM-009, SAM-010/011 |
 | SAM-014 | P6 | Botimi te Samsung Seller Office | TODO (vendim i pronarit) | LOW | SAM-010, SAM-013 |
 
-**Totals:** 14 tasks · 0 DONE · 0 IN_PROGRESS · 13 TODO · 1 BLOCKED → **0 %**.
+**Totals:** 14 tasks · 0 DONE · 1 IN_PROGRESS · 12 TODO · 1 BLOCKED → **0 %**.
 
 Numëruar nga tabela më lart më 2026-12-17:
 

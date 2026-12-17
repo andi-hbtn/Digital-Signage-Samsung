@@ -2,6 +2,14 @@
 
 The operational index: what is done, what is measured, what is blocked. Newest first.
 
+**SAM-001 IN_PROGRESS** (2026-12-17).
+- `main` është dega default, me vendim të pronarit. Çdo task merr degën e vet.
+- «Hello Tizen» (`measure/hello/`, paketa `ABSMatje01`) shfaq Tizen-in, Chromium-in, modelin,
+  firmware-in dhe DUID-in. Çdo API që mungon shfaqet si gabim në ekran.
+- Udhëzuesi për pjesën e pronarit: `docs/runbook-certifikata-developer-mode.md`.
+- Instaluesi zyrtar `web-cli_Tizen_Studio_6.1_ubuntu-64.bin` u shkarkua dhe u lexua. Instalimi pret
+  lejen e pronarit.
+
 **Plani i parë** (2026-12-17). **0/14 task-e, 0 %.** Asnjë rresht kodi.
 
 - **Teknologjia:** `docs/teknologjia-tizen.md`, ku çdo fakt ka burimin e vet.

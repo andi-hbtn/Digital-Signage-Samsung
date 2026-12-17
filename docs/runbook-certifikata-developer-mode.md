@@ -1,0 +1,72 @@
+# Udhëzues: llogaria Samsung, Developer Mode dhe certifikata
+
+Për pronarin. Këto hapa kërkojnë llogarinë tënde dhe TV-në tënde, ndaj nuk i bën dot askush tjetër.
+Pa to, asnjë `.wgt` nuk instalohet. Task-u: `tasks/P0/SAM-001.md`.
+
+Shenjat: **[zyrtar]** = nga dokumentet e Samsung-ut; **[i tretë]** = nga raportet e zhvilluesve të
+tjerë, që verifikohen këtu herën e parë.
+
+## 1. Llogaria Samsung
+
+Hap një llogari te [Samsung Developers](https://developer.samsung.com/), falas. E njëjta llogari
+përdoret për certifikatën te hapi 4. **[zyrtar]**
+
+## 2. Developer Mode në TV **[zyrtar]**
+
+1. Përditëso firmware-in e TV-së.
+2. Lidh TV-në dhe laptopin në të njëjtin rrjet.
+3. Smart Hub → **Apps** → **App Settings**.
+4. Shtyp **1 2 3 4 5** me telekomandë ose me tastierën në ekran.
+5. **Developer mode → On**, dhe shkruaj IP-në e laptopit. Gjendet me `hostname -I`; është e para.
+6. **Rindiz TV-në.** Lart te Apps duhet të shfaqet «Develop Mode».
+
+## 3. ID-ja e TV-së
+
+- Menyja e TV-së: **Menu → Support → Contact Samsung → Unique Device ID** **[zyrtar]**.
+- Dy zhvillues raportojnë që Certificate Manager pret një ID tjetër, **EMUID**, që e merr vetë kur TV-ja
+  lidhet me `sdb connect <ip-e-tv>:26101` **[i tretë]**. Cila nga të dyja vlen për TV-në tënde shënohet
+  te SAM-001.
+
+## 4. Certifikata **[zyrtar, me shënimet e të tretëve]**
+
+Hapet nga **Certificate Manager**, me njërën nga këto:
+- VS Code-i, me zgjerimin «Tizen TV» → komanda «Run Certificate Manager»;
+- Tizen Studio.
+
+1. **Create** → lloji **Samsung**, jo «Tizen». Me «Tizen», TV-ja e refuzon me «invalid certificate
+   chain» **[i tretë]**.
+2. Pajisja: **TV**.
+3. **Certifikata e autorit:** emri, një fjalëkalim i fortë, dhe hyrja me llogarinë e hapit 1.
+4. **Certifikata e distributorit:**
+   - privilegji **Public** për TV-në;
+   - privilegji **Partner** vetëm për panelet komerciale, dhe vetëm nëse llogaria jote e lejon;
+   - shto ID-në e hapit 3.
+5. Emri i profilit: `absignage`.
+
+**Kopja rezervë është e detyrueshme, jo këshillë.** Çdo përditësim i player-it duhet firmosur me
+**të njëjtën certifikatë autori** **[zyrtar]**. Nëse ajo humbet, çdo TV duhet riinstaluar me dorë.
+
+- Ruaj dosjen e certifikatave (zakonisht `~/SamsungCertificate/absignage/`) dhe fjalëkalimin në dy
+  vende jashtë këtij laptopi.
+- **Kurrë në git.** `.gitignore` e kësaj depoje i refuzon `certs/` dhe `*.p12`.
+
+## 5. Prova që gjithçka punon
+
+Pasi hapat 1–4 të jenë bërë, instaloj «hello Tizen» (`measure/hello/`) në TV-në tënde. Ai shfaq në
+ekran:
+- versionin e Tizen-it;
+- Chromium-in;
+- modelin;
+- firmware-in;
+- DUID-in.
+
+Ky është kriteri i mbylljes së SAM-001.
+
+## Gabimet e njohura **[i tretë]**
+
+| Mesazhi | Shkaku |
+| --- | --- |
+| `invalid certificate chain` (-3) | certifikatë «Tizen» në vend të «Samsung», ose privilegj i gabuar |
+| `invalid signature` (-4) | ID-ja e TV-së mungon te distributori, ose është e gabuar |
+| `1010 : App install fail` | problem me certifikatat **[zyrtar]** |
+| «Unable to start the app» në cikël | përmbajtje e gabuar e paketës |

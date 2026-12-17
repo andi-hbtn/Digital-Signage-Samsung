@@ -74,7 +74,8 @@ repositories. The cause is unknown.
 
 - Never `git add -A` or `git add .`. Stage explicit paths.
 - Run `git status --short | grep '^ D'` before every commit. Any hit stops the commit.
-- Branch, verify, then commit. `main` is not a workspace. Don't push unless asked.
+- **`main` is the default branch** (owner, 2026-12-17). Every task, bug or feature has its own branch from
+  `main`. Branch, verify, then commit. `main` is not a workspace. Don't push unless asked.
 
 ## Reporting
 

@@ -65,6 +65,7 @@ Steps 2–3 happen in the **same change** as the code.
 
 ## Git
 
-- Work on a branch, never on `main`. Stage explicit paths, never `git add -A` / `git add .`.
+- `main` is the default branch. Each task, bug or feature works on its own branch from `main`, named
+  `sam-0xx-<fjalë>`. Stage explicit paths, never `git add -A` / `git add .`.
 - `git status --short | grep '^ D'` before every commit.
 - Commit only after the gate passes. Don't push unless asked.

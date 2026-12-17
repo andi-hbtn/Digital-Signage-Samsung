@@ -75,5 +75,7 @@ The full list is `.claude/rules.md`.
 - The core is changed only in the LG repository, behind LG's gate. Never copy or patch it here.
 - An unmeasured platform number is `UNRESOLVED`. `maxConcurrentVideos` stays at 1 until a named model
   and firmware prove otherwise.
-- Work on a branch, never directly on `main`. Commit only once the gate passes. Don't push unless asked.
+- **`main` is the default branch, here and on GitHub.** Every task, bug or feature gets its own branch from
+  `main` (owner, 2026-12-17). Never work on `main` directly. Commit only once the gate passes. Don't push
+  unless asked.
 - Never quote a live secret, token, DUID list or certificate password in a document or task file.

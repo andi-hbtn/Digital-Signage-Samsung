@@ -124,7 +124,7 @@ describe('hapat, një nga një, kundrejt `tizen`-it të rremë', () => {
     expect(answers.q1.text).toContain('INTERNAL');
   });
 
-  it('skedarët: zëvendësimi i një skedari vëzhgohet, dhe një çast pa të del si JO', async () => {
+  it('skedarët: zëvendësimi vëzhgohet, dhe një çast pa skedarin del te përgjigjja, jo si dështim (SAM-018)', async () => {
     // Veprimi «mbaron në sfond» te shikimi i pestë, ndërsa laku i matësit ende vështron; callback-u vjen pas tij.
     const watch = async (seenMeanwhile) => {
       const { env, fake, answers, clock } = createStepEnv({ config: { replaceBytes: 4096 } });
@@ -158,7 +158,7 @@ describe('hapat, një nga një, kundrejt `tizen`-it të rremë', () => {
 
     const gap = await watch(false);
     expect(gap.result).toMatchObject({ verdikti: 'JO në një hap', vezhgime: 4, mungoi: 2 });
-    expect(gap.answer.kind).toBe('jo');
+    expect(gap.answer).toMatchObject({ kind: 'ok', text: expect.stringContaining('JO në një hap') });
 
     const steady = await watch(true);
     expect(steady.result).toMatchObject({ verdikti: 'asnjë çast pa skedarin', vezhgime: 4, mungoi: 0, madhesiTjeter: 0 });

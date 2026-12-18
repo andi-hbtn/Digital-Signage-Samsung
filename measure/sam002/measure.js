@@ -1271,8 +1271,8 @@
   }
 
   /**
-   * A e zëvendëson `moveFile` skedarin në një hap? Referenca nuk e thotë, dhe prej saj varet nëse një
-   * ndërprerje rryme e humb gjendjen e player-it.
+   * A e zëvendëson `moveFile` skedarin në një hap? Referenca nuk e thotë. Player-i e përballon edhe «jo»-në
+   * (SAM-018), ndaj përgjigjja është njohuri për platformën, jo kusht.
    *
    * Veprimi kryhet jashtë rrymës së faqes, ndaj ndërkohë skedari shihet pa pushim. Një çast pa të, ose me
    * madhësi tjetër, e provon që nuk është në një hap. E kundërta nuk provohet: thuhet vetëm sa herë u pa.
@@ -1331,7 +1331,7 @@
       env.ui.answer('q1', (failed.length === 0 ? 'skedarët: të gjitha veprimet OK' : 'skedarët: dështuan ' + failed.join(', ')) +
         (out.zevendesimi ? ' · zëvendësimi: ' + out.zevendesimi.verdikti + ' (' + out.zevendesimi.vezhgime + ' vëzhgime)' : '') +
         ' · ' + (internal ? internal.lloji + ' ' + internal.teLiraMB + ' MB të lira nga ' + internal.kapacitetiMB : 'STORAGE: ?'),
-      failed.length === 0 && out.api50 && !(out.zevendesimi && out.zevendesimi.verdikti === 'JO në një hap') ? 'ok' : 'jo');
+      failed.length === 0 && out.api50 ? 'ok' : 'jo');
       done();
     }
     if (!out.api50) {

@@ -19,9 +19,17 @@ export const ROOT = 'wgt-private';
 
 /**
  * Ku përgatitet çdo shkrim. `moveFile` merr dosjen e mbërritjes dhe e mban emrin e skedarit, ndaj teksti
- * shkruhet këtu me emrin e vet përfundimtar dhe zhvendoset i tëri mbi të vjetrin (SAM-016).
+ * merr këtu emrin e vet përfundimtar dhe zhvendoset i tëri mbi të vjetrin (SAM-016).
+ *
+ * Me `.part` në fund teksti është ende i papërfunduar. Pa të është i plotë, dhe i takon vendit të vet: nëse
+ * nuk arriti atje, e çon nisja tjetër (SAM-018).
  */
 const STAGING = 'staging';
+const UNFINISHED = '.part';
+
+/** Dosja e `ContentCache`-it, dhe emrat që ai nuk i sheh: `<sha256>.part`, `<sha256>.part(1)`. */
+const BLOBS = 'blobs';
+const UNFINISHED_DOWNLOAD = /^[a-f0-9]{64}./;
 
 export interface TizenStorageOptions {
   /** `false` te TV-ja derisa SAM-002 ta provojë: `download` dhe `mediaSrc` refuzojnë me emër. */
@@ -117,8 +125,70 @@ export class TizenStorage implements PlatformStorage, PlatformDigest {
     });
   }
 
-  async mkdir(path: string): Promise<void> {
+  private recovery: Promise<void> | undefined;
+
+  /**
+   * Mbyll punën që një ndërprerje rryme e la përgjysmë. Kryhet një herë, para përdorimit të parë.
+   *
+   * - Një tekst i plotë te `staging/` është shkrimi i fundit i atij shtegu: çohet te vendi i vet. Kështu nuk
+   *   ka rëndësi a e zëvendëson `moveFile` skedarin në një hap, gjë që referenca nuk e thotë.
+   * - Një shkarkim i papërfunduar fshihet: `list()` e fsheh dhe eviction-i i bërthamës nuk e sheh, ndaj
+   *   përndryshe do ta zinte vendin përgjithmonë.
+   *
+   * Asnjë dështim këtu nuk e ndal nisjen.
+   */
+  private recovered(): Promise<void> {
+    this.recovery ??= Promise.all([this.finishWrites(STAGING), this.dropUnfinishedDownloads()]).then(() => undefined);
+    return this.recovery;
+  }
+
+  private async finishWrites(directory: string): Promise<void> {
+    await this.forEachName(directory, async (path) => {
+      if (this.fs.isDirectory(full(path))) return this.finishWrites(path);
+      if (path.endsWith(UNFINISHED)) return this.drop(path);
+      const target = path.slice(STAGING.length + 1);
+      await this.ensureParent(target);
+      await this.moveInto(path, directoryOf(target));
+      this.options.log?.(`nisja: u përfundua shkrimi i ndërprerë i «${target}»`);
+    });
+  }
+
+  private async dropUnfinishedDownloads(): Promise<void> {
+    await this.forEachName(BLOBS, async (path) => {
+      if (!UNFINISHED_DOWNLOAD.test(nameOf(path))) return;
+      await this.drop(path);
+      this.options.log?.(`nisja: u fshi shkarkimi i papërfunduar «${path}»`);
+    });
+  }
+
+  private async forEachName(directory: string, work: (path: string) => Promise<void>): Promise<void> {
+    const attempt = (what: string, run: () => Promise<void>): Promise<void> =>
+      run().catch((error: unknown) => this.options.log?.(`nisja: «${what}» nuk u rregullua — ${describe(error)}`));
+    await attempt(directory, async () => {
+      const names = await this.names(directory);
+      await Promise.all(names.map((name) => attempt(name, () => work(`${directory}/${name}`))));
+    });
+  }
+
+  /** Shkrimet në rrugë, sipas shtegut. */
+  private readonly pending = new Map<string, Promise<void>>();
+
+  /**
+   * Shtegu i kontrolluar, gati për përdorim: nisja ka mbaruar, dhe po ashtu çdo shkrim në rrugë mbi të.
+   * Një lexim gjatë zëvendësimit do ta gjente skedarin të munguar, nëse `moveFile` e bën në dy hapa.
+   */
+  private async at(path: string): Promise<string> {
     const safe = assertSafePath(path);
+    await this.recovered();
+    await this.pending.get(safe);
+    return safe;
+  }
+
+  async mkdir(path: string): Promise<void> {
+    await this.makeDirectory(await this.at(path));
+  }
+
+  private async makeDirectory(safe: string): Promise<void> {
     if (this.fs.pathExists(full(safe))) return;
     await this.callback<void>((resolve, reject) =>
       this.fs.createDirectory(full(safe), true, () => resolve(), reject),
@@ -128,24 +198,24 @@ export class TizenStorage implements PlatformStorage, PlatformDigest {
   }
 
   async exists(path: string): Promise<boolean> {
-    return this.fs.pathExists(full(assertSafePath(path)));
+    return this.fs.pathExists(full(await this.at(path)));
   }
 
   async stat(path: string): Promise<{ sizeBytes: number } | null> {
-    const safe = assertSafePath(path);
+    const safe = await this.at(path);
     if (!this.fs.pathExists(full(safe)) || !this.fs.isFile(full(safe))) return null;
     const sizeBytes = withHandle(this.fs.openFile(full(safe), 'r'), (handle) => handle.seek(0, 'END'));
     return { sizeBytes };
   }
 
   async readText(path: string): Promise<string> {
-    const safe = assertSafePath(path);
+    const safe = await this.at(path);
     if (!this.fs.pathExists(full(safe))) throw new Error(`Skedari nuk ekziston: ${safe}`);
     return withHandle(this.fs.openFile(full(safe), 'r'), (handle) => handle.readString());
   }
 
   async readBytes(path: string, length?: number): Promise<Uint8Array> {
-    const safe = assertSafePath(path);
+    const safe = await this.at(path);
     if (!this.fs.pathExists(full(safe))) throw new Error(`Skedari nuk ekziston: ${safe}`);
     return withHandle(this.fs.openFile(full(safe), 'r'), (handle) =>
       length === undefined ? handle.readData() : handle.readData(length),
@@ -167,7 +237,7 @@ export class TizenStorage implements PlatformStorage, PlatformDigest {
    * - `UNREADABLE` kur nuk lexohet vetë skedari. Bërthama e fshin dhe e shkarkon sërish.
    */
   async sha256File(path: string): Promise<string | null> {
-    const safe = assertSafePath(path);
+    const safe = await this.at(path);
     const known = this.hashes.get(safe);
     if (known) return known;
     const hash = this.hashInChunks(safe);
@@ -242,31 +312,45 @@ export class TizenStorage implements PlatformStorage, PlatformDigest {
   }
 
   /**
-   * `staging/${path}` → `flush` (+ `sync` kur ekziston) → `close` → `moveFile(…, dosja, overwrite)`.
+   * `staging/<path>.part` → `flush` (+ `sync` kur ekziston) → `close` → `rename` te `staging/<path>` →
+   * `moveFile(…, dosja, overwrite)`.
    *
-   * Nëse app-i vdes para `moveFile`, `path` mban përmbajtjen e vjetër; mbetja te `staging/` mbishkruhet nga
-   * shkrimi i radhës. A është vetë `moveFile` zëvendësim në një hap është `UNRESOLVED` (SAM-002): nëse
-   * matja tregon që nuk është, kalohet te një skedar-tregues dhe vendimi shkruhet si `ADR-SAM-001`.
+   * Sado të ikë rryma, rindezja gjen tekstin e vjetër ose të riun, të plotë: `recovered()` e çon në vend
+   * një tekst të plotë që mbeti rrugës.
    */
   async writeTextAtomic(path: string, text: string): Promise<void> {
     const safe = assertSafePath(path);
+    await this.recovered();
+    const write = this.inOrder(() => this.stageAndMove(safe, text));
+    const settled = write.catch(() => undefined);
+    this.pending.set(safe, settled);
+    try {
+      await write;
+    } finally {
+      if (this.pending.get(safe) === settled) this.pending.delete(safe);
+    }
+  }
+
+  private async stageAndMove(safe: string, text: string): Promise<void> {
     const staged = `${STAGING}/${safe}`;
-    await this.inOrder(async () => {
-      try {
-        withHandle(this.fs.openFile(full(staged), 'w', true), (handle) => {
-          handle.writeString(text);
-          handle.flush();
-          if (typeof handle.sync === 'function') handle.sync();
-        });
-        await this.ensureParent(safe);
-        await this.moveInto(staged, directoryOf(safe));
-        this.forgetHash(safe);
-      } catch (error) {
-        // Teksti mund të jetë një kredencial: ai që nuk arriti te vendi i vet nuk lihet në disk.
-        await this.remove(staged).catch(() => undefined);
-        throw error instanceof Error ? error : fail('shkrimi', safe, error);
-      }
-    });
+    const unfinished = `${staged}${UNFINISHED}`;
+    try {
+      withHandle(this.fs.openFile(full(unfinished), 'w', true), (handle) => {
+        handle.writeString(text);
+        handle.flush();
+        if (typeof handle.sync === 'function') handle.sync();
+      });
+      await this.drop(staged);
+      await this.rename(full(unfinished), nameOf(safe));
+    } catch (error) {
+      // Teksti mund të jetë një kredencial.
+      await this.drop(unfinished).catch(() => undefined);
+      throw error instanceof Error ? error : fail('shkrimi', safe, error);
+    }
+    // Nga këtu teksti i plotë nuk fshihet as kur zhvendosja dështon: mund të jetë kopja e vetme.
+    await this.ensureParent(safe);
+    await this.moveInto(staged, directoryOf(safe));
+    this.forgetHash(safe);
   }
 
   /** Emri nuk ndryshon. `/` në fund është forma e shembullit zyrtar (`"documents/foo_dir/"`). */
@@ -287,8 +371,8 @@ export class TizenStorage implements PlatformStorage, PlatformDigest {
   }
 
   async move(from: string, to: string): Promise<void> {
-    const safeFrom = assertSafePath(from);
-    const safeTo = assertSafePath(to);
+    const safeFrom = await this.at(from);
+    const safeTo = await this.at(to);
     if (!this.fs.pathExists(full(safeFrom))) throw new Error(`Skedari nuk ekziston: ${safeFrom}`);
     if (safeFrom === safeTo) return;
     const hash = this.hashes.get(safeFrom);
@@ -298,7 +382,7 @@ export class TizenStorage implements PlatformStorage, PlatformDigest {
     const name = nameOf(safeTo);
     // `rename` refuzon mbi një emër që ekziston. Fshihet vetëm destinacioni vetë, kurrë një skedar tjetër
     // me të njëjtin emër te dosja e burimit.
-    if (source === target) await this.remove(safeTo);
+    if (source === target) await this.drop(safeTo);
     if (nameOf(safeFrom) !== name) await this.rename(full(safeFrom), name);
     if (source !== target) {
       await this.ensureParent(safeTo);
@@ -311,12 +395,22 @@ export class TizenStorage implements PlatformStorage, PlatformDigest {
 
   private async ensureParent(safe: string): Promise<void> {
     const parent = directoryOf(safe);
-    if (parent) await this.mkdir(parent);
+    if (parent) await this.makeDirectory(parent);
   }
 
-  /** Fshirja e diçkaje që nuk ekziston nuk është gabim — si te adapterat e LG-së. */
+  /**
+   * Fshirja e diçkaje që nuk ekziston nuk është gabim — si te adapterat e LG-së.
+   *
+   * `staging/` pastrohet i pari: një shkrim i dështuar mund ta ketë lënë atje tekstin, dhe nisja tjetër do
+   * e ringjallte vlerën e fshirë.
+   */
   async remove(path: string, recursive = false): Promise<void> {
-    const safe = assertSafePath(path);
+    const safe = await this.at(path);
+    await this.drop(`${STAGING}/${safe}`, true);
+    await this.drop(safe, recursive);
+  }
+
+  private async drop(safe: string, recursive = false): Promise<void> {
     const target = full(safe);
     this.forgetHash(safe);
     if (!this.fs.pathExists(target)) return;
@@ -333,14 +427,17 @@ export class TizenStorage implements PlatformStorage, PlatformDigest {
 
   /** Emrat e drejtpërdrejtë, të renditur, pa `.part`. Dosje që nuk ekziston → listë bosh. */
   async list(path: string): Promise<string[]> {
-    const safe = assertSafePath(path);
-    if (!this.fs.pathExists(full(safe))) return [];
-    const names = await this.callback<string[]>((resolve, reject) =>
-      this.fs.listDirectory(full(safe), (found) => resolve(found), reject),
-    ).catch((error: unknown) => {
-      throw fail('listDirectory', safe, error);
-    });
+    const names = await this.names(await this.at(path));
     return names.filter((name) => !name.endsWith('.part')).sort();
+  }
+
+  private async names(directory: string): Promise<string[]> {
+    if (!this.fs.pathExists(full(directory))) return [];
+    return this.callback<string[]>((resolve, reject) =>
+      this.fs.listDirectory(full(directory), (found) => resolve(found), reject),
+    ).catch((error: unknown) => {
+      throw fail('listDirectory', directory, error);
+    });
   }
 
   /**
@@ -350,6 +447,7 @@ export class TizenStorage implements PlatformStorage, PlatformDigest {
    * si `ASSUMED` (LG-007). Një numër i trilluar do ishte më i keq se mungesa.
    */
   async freeSpaceBytes(): Promise<number | null> {
+    await this.recovered();
     const systeminfo = this.tizen.systeminfo;
     if (!systeminfo) return null;
     try {
@@ -377,8 +475,7 @@ export class TizenStorage implements PlatformStorage, PlatformDigest {
         'kjo pajisje Samsung deklaron `localMedia: false` derisa SAM-002 ta provojë në TV.',
       );
     }
-    const safe = assertSafePath(path);
-    return this.fs.toURI(full(safe));
+    return this.fs.toURI(full(await this.at(path)));
   }
 
   /**
@@ -403,7 +500,7 @@ export class TizenStorage implements PlatformStorage, PlatformDigest {
         'kjo pajisje Samsung deklaron `localMedia: false` derisa SAM-002 ta provojë në TV; media luhet nga rrjeti.',
       );
     }
-    const safe = assertSafePath(path);
+    const safe = await this.at(path);
     const manager = this.tizen.download;
     const Request = this.tizen.DownloadRequest;
     if (!manager || !Request) {
@@ -411,7 +508,7 @@ export class TizenStorage implements PlatformStorage, PlatformDigest {
     }
     const fileName = nameOf(safe);
     await this.ensureParent(safe);
-    await this.remove(safe);
+    await this.drop(safe);
 
     const stallMs = this.options.downloadStallMs ?? DEFAULT_DOWNLOAD_STALL_MS;
     const destination = full(directoryOf(safe));
@@ -463,7 +560,7 @@ export class TizenStorage implements PlatformStorage, PlatformDigest {
         }
       });
     } catch (error) {
-      await this.remove(safe).catch(() => undefined);
+      await this.drop(safe).catch(() => undefined);
       throw fail('tizen.download', safe, error);
     }
 
@@ -475,7 +572,7 @@ export class TizenStorage implements PlatformStorage, PlatformDigest {
       }
       const renamed = `${destination}/${completedName}`;
       try {
-        await this.remove(safe);
+        await this.drop(safe);
         await this.rename(renamed, fileName);
       } catch (error) {
         // `aa.part(1)` nuk mbaron me `.part`, pra `list()` do ta tregonte: nuk lihet jetim.

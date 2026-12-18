@@ -11,10 +11,12 @@
  * referencën (2026-12-18).
  *
  * Çfarë mbetet `UNRESOLVED` derisa SAM-002 ta matë në një TV të vërtetë:
- * - a e zëvendëson `moveFile(…, overwrite: true)` skedarin në një hap (atomik): referenca nuk e thotë;
  * - a pranon `DownloadRequest` një destinacion nën `wgt-private/…`;
  * - a e luan `<video>` adresën që kthen `toURI()` (`file:///…`);
  * - a jepen privilegjet e skedarëve dhe të shkarkimit në një TV shitjeje.
+ *
+ * A e zëvendëson `moveFile(…, overwrite: true)` skedarin në një hap nuk dihet as ajo, por adapteri nuk varet
+ * prej saj (SAM-018).
  *
  * Një ndryshim i formës pas matjes ndryshohet **këtu dhe te i rremi**, në të njëjtin commit.
  */

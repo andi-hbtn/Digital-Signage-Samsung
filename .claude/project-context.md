@@ -2,6 +2,13 @@
 
 The operational index: what is done, what is measured, what is blocked. Newest first.
 
+**SAM-018 DONE** (2026-12-18, dega `sam-016-puna-pa-tv`). Rryma që ikën nuk humb shkrime dhe nuk lë mbetje.
+- Nisja mbyll çfarë mbeti te `staging/` dhe fshin shkarkimet e papërfunduara. Një lexim pret shkrimin në rrugë
+  të të njëjtit skedar. Player-i nuk varet më nga fakti nëse `moveFile` është atomik.
+- Prova e fotografon diskun pas çdo hapi dhe rindez nga secila foto; 18 prova negative.
+- **Gjetje për bërthamën (LG), pa u prekur këtu:** `cache.quarantine` nuk ka kufi. Një manifest që nuk lexohet
+  vjen sërish në çdo sinkronizim (60 s), sepse `etag` nuk ruhet, dhe çdo herë krijon një skedar të ri.
+
 **SAM-017 DONE** (2026-12-18, dega `sam-016-puna-pa-tv`). Një video e prishur në mes pranohej.
 - Adapteri nuk jepte `digest`, ndaj bërthama kontrollonte vetëm madhësinë dhe 16 bajtët e parë. Tani sha256
   llogaritet në pajisje, me copa 64 KB dhe buxhet 8 ms për fillin kryesor; çdo blob një herë për nisje.

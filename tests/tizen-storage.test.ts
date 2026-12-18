@@ -13,7 +13,7 @@ import { createFakeLocalStorage, createFakeTizen, type FakeDownload, type FakeTi
  * Ruajtja Tizen (SAM-006), kundrejt `tizen`-it të rremë.
  *
  * Çfarë provohet këtu është **adapteri kundrejt leximit tonë të API-së**. A sillet TV-ja njësoj
- * (`moveFile` atomik, destinacioni i shkarkimit, `file://` te `<video>`) e provon SAM-002 në pajisje.
+ * (destinacioni i shkarkimit, `file://` te `<video>`) e provon SAM-002 në pajisje.
  *
  * Suita e përbashkët ekzekutohet me adapterin e plotë, përfshirë sekretet Tizen të SAM-005
  * (skedar + `localStorage` i rremë).
@@ -241,16 +241,6 @@ describe('shkrimi atomik dhe zhvendosja — sipas referencës, jo sipas hamendje
 
     expect(text(fake, 'state/activation.json')).toBe('e vjetër');
     expect(text(fake, 'state/clock.json')).toBe('ora');
-  });
-
-  it('një shkrim i dështuar nuk e lë tekstin te `staging/`: mund të jetë një kredencial', async () => {
-    const fake = createFakeTizen();
-    const storage = storageOver(fake);
-    fake.api.filesystem.moveFile = (_from, _to, _overwrite, _ok, onerror) => onerror?.({ name: 'IOError', message: 'disku u mbush' });
-
-    await expect(storage.writeTextAtomic('secrets/enrollment-token', 'dsg_SEKRET')).rejects.toThrow(/disku u mbush/);
-
-    expect([...fake.files.keys()]).toEqual([]);
   });
 
   it('`move` mbishkruan destinacionin, dhe `move` mbi vetveten nuk e humb skedarin', async () => {

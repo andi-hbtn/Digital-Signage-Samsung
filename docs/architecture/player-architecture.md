@@ -95,18 +95,22 @@ invariant holds **through the Tizen adapter**. That is the job of LG's conforman
 
 Two Tizen-specific risks get their own tests:
 
-1. **Atomic write.** `tizen.filesystem.moveFile` must replace the target in one step, or the adapter must
-   write-new-then-swap with a pointer file. The reference does not say; SAM-002 watches the file while it
-   is being replaced.
+1. **Atomic write.** The reference does not say whether `moveFile` replaces the target in one step, so the
+   adapter does not rely on it: a finished text waits in `staging/` until it is in place, and the next launch
+   completes what a power cut interrupted (SAM-018).
 2. **The download callback is not the end of the bytes.** A `oncompleted` callback is followed by a
    sha256 check over the file before it is named as a blob. A truncated or altered file must never play.
 
 How the adapter meets them today (SAM-006, `tests/tizen-storage.test.ts`):
 
 - `moveFile` takes the destination **directory** and keeps the file name; `rename` takes a new name and
-  never overwrites (SAM-016). So a write goes to `staging/<path>` under its final name → `flush` (+ `sync`
-  when present) → `close` → `moveFile(…, directory, overwrite)`. Writes run one at a time, in call order.
-  Whether that move is atomic on the TV is `UNRESOLVED` until SAM-002.
+  never overwrites (SAM-016). So a write goes to `staging/<path>.part` → `flush` (+ `sync` when present) →
+  `close` → `rename` to `staging/<path>` → `moveFile(…, directory, overwrite)`. Writes run one at a time, in
+  call order, and a read waits for a write to the same path.
+- Before its first use, each launch finishes the texts left complete in `staging/`, and deletes unfinished
+  ones together with unfinished downloads in `blobs/` (SAM-018). `remove` clears `staging/` first, so a
+  deleted credential cannot come back. `tests/tizen-power-cut.test.ts` restarts from the disk as it was after
+  every single step.
 - `download` checks the path with `assertSafePath` before starting, cancels after 60 s without
   progress, and removes the target on failure. The download manager renames the file (`name(1)`)
   when the name is taken. The adapter renames it back to the requested name, and deletes it if that

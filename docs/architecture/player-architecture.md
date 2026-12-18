@@ -71,7 +71,8 @@ the Tizen adapter has no reason to lower it.
 | Free space | `tizen.systeminfo` storage property, else `null` → the configured budget | the same |
 | Identity | `samsung-<UUID v4>`, file + `localStorage`; the DUID is **not read** until SAM-002 proves it stable. Model from `webapis.productinfo.getRealModel()`, version `Tizen <platform.version>` from `systeminfo`, ≤30 characters | the same |
 | Secrets | plain file in `wgt-private/secrets`, mirrored in `localStorage` (ADR-005 amendment). A stale copy never wins a read: a failed file write deletes the old file, a failed `clear` rejects | the same |
-| Clock / timezone | `tizen.time` (`getCurrentDateTime`, `getLocalTimezone`) | the same |
+| Verification | `digest`: SHA-256 in JavaScript over the file, in 64 KB reads, yielding after 8 ms of work (`sha256.ts`, SAM-017) | the same, unused while `localMedia` is `false` |
+| Clock / timezone | `Date.now()` and the engine's `Intl` zone. The zone only labels the device record: each schedule carries its own in the manifest. `tizen.time.getLocalTimezone()` exists, but its format is not documented; SAM-002 records both | the same |
 | Auto-launch | the panel launches the Custom App | none known; "Autorun Last App" `UNRESOLVED` |
 | Self-update | the panel re-fetches when `sssp_config.xml` `<ver>` rises | none |
 | Power / reboot | Samsung Product API, partner certificate, later phase | none |
@@ -98,7 +99,7 @@ Two Tizen-specific risks get their own tests:
    write-new-then-swap with a pointer file. The reference does not say; SAM-002 watches the file while it
    is being replaced.
 2. **The download callback is not the end of the bytes.** A `oncompleted` callback is followed by a
-   sha256 check over the file before it is named as a blob. A truncated file must never play.
+   sha256 check over the file before it is named as a blob. A truncated or altered file must never play.
 
 How the adapter meets them today (SAM-006, `tests/tizen-storage.test.ts`):
 
@@ -110,8 +111,12 @@ How the adapter meets them today (SAM-006, `tests/tizen-storage.test.ts`):
   progress, and removes the target on failure. The download manager renames the file (`name(1)`)
   when the name is taken. The adapter renames it back to the requested name, and deletes it if that
   fails.
+- `sha256File` hashes each blob once per launch: the core re-verifies every blob at every new revision, and
+  the result follows the file through `move`. Any write, download or delete forgets it (SAM-017). A file that
+  cannot be read counts as corrupt and is downloaded again. A device that refuses 64 KB reads falls back to
+  the core's size-and-first-bytes check, with a log line.
 - The real `ContentCache` runs over the adapter in the tests:
-  - a truncated download ends as `failed`, with no blob and no `.part`;
+  - a truncated download ends as `failed`, with no blob and no `.part`, and so does one altered byte;
   - a revision that does not fit is refused with `INSUFFICIENT_SPACE` before any download starts.
 - Free space is the `INTERNAL` storage unit's, never a removable one's.
 

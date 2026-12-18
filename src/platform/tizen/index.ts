@@ -10,6 +10,7 @@ import type { TizenApi, WebapisApi } from './tizen-api.js';
  * Adapteri Tizen — një për të dy produktet Samsung, me aftësitë sipas `kind`.
  *
  * - ruajtja: `tizen.filesystem` + `tizen.download` nën `wgt-private` (`storage.ts`, SAM-006);
+ * - verifikimi: sha256 i skedarit, i llogaritur në pajisje (`sha256.ts`, SAM-017);
  * - identiteti dhe sekretet: skedar nën `wgt-private` + `localStorage` (`identity.ts`, SAM-005);
  *   modeli nga `webapis.productinfo`, versioni nga `tizen.systeminfo`.
  *
@@ -88,24 +89,26 @@ function timezone(): string {
 
 export function createTizenPlatform(kind: TizenKind, options: TizenPlatformOptions = {}): Platform {
   const capabilities = TIZEN_CAPABILITIES[kind];
-  const api = options.tizen ?? globalTizen();
-  const storage = api
-    ? new TizenStorage(api, {
-        localMedia: capabilities.localMedia,
-        ...(options.downloadStallMs === undefined ? {} : { downloadStallMs: options.downloadStallMs }),
-      })
-    : unavailableStorage();
-  const fileStorage = api ? storage : null;
-  const mirror = options.persistentKeys ?? globalLocalStorage();
-  const secretValues = new MirroredValues(fileStorage, mirror, 'secrets', 'absignage.secret.');
-  const identityValues = new MirroredValues(fileStorage, mirror, 'identity', 'absignage.');
   const log = (line: string): void => {
     console.log(`[${kind === 'TIZEN_SIGNAGE' ? 'tizen-signage' : 'tizen-tv'}] ${line}`);
   };
+  const api = options.tizen ?? globalTizen();
+  const files = api
+    ? new TizenStorage(api, {
+        localMedia: capabilities.localMedia,
+        log,
+        ...(options.downloadStallMs === undefined ? {} : { downloadStallMs: options.downloadStallMs }),
+      })
+    : null;
+  const mirror = options.persistentKeys ?? globalLocalStorage();
+  const secretValues = new MirroredValues(files, mirror, 'secrets', 'absignage.secret.');
+  const identityValues = new MirroredValues(files, mirror, 'identity', 'absignage.');
   return {
     kind,
     capabilities,
-    storage,
+    storage: files ?? unavailableStorage(),
+    // Pa këtë fushë bërthama pranon çdo skedar me madhësinë dhe fillimin e duhur (SAM-017).
+    ...(files ? { digest: files } : {}),
     // XHR, si te LG-ja: `fetch` pa `AbortController` nuk ka timeout (shih http/xhr.ts të LG-së).
     http: createXhrTransport(),
     secrets: createTizenSecrets(secretValues),

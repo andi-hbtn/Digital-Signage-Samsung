@@ -2,6 +2,11 @@
 
 The operational index: what is done, what is measured, what is blocked. Newest first.
 
+**SAM-017 DONE** (2026-12-18, dega `sam-016-puna-pa-tv`). Një video e prishur në mes pranohej.
+- Adapteri nuk jepte `digest`, ndaj bërthama kontrollonte vetëm madhësinë dhe 16 bajtët e parë. Tani sha256
+  llogaritet në pajisje, me copa 64 KB dhe buxhet 8 ms për fillin kryesor; çdo blob një herë për nisje.
+- 24 prova negative. Shpejtësia në TV → SAM-002.
+
 **SAM-016 DONE** (2026-12-18, dega `sam-016-puna-pa-tv`). Defekt kritik, i gjetur nga referenca e Samsung-ut.
 - `moveFile` merr **dosjen** e mbërritjes. Adapteri i jepte një skedar, ndaj asnjë shkrim nuk do kalonte në
   pajisje: në vend të kodit të çiftimit, «Nisja dështoi». `tizen`-i i rremë kishte të njëjtin keqlexim.

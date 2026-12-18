@@ -1,6 +1,7 @@
 import { UnsupportedByPlatformError } from '@lg/platform/not-implemented.js';
 import { assertSafePath } from '@lg/platform/safe-path.js';
-import type { PlatformStorage } from '@lg/platform/types.js';
+import type { PlatformDigest, PlatformStorage } from '@lg/platform/types.js';
+import { Sha256 } from './sha256.js';
 import type { TizenApi, TizenError, TizenFileHandle } from './tizen-api.js';
 
 /**
@@ -29,11 +30,28 @@ export interface TizenStorageOptions {
   downloadStallMs?: number;
   /** Sa ms pritet një callback i sistemit të skedarëve. Shkurtohet te testet. */
   callbackTimeoutMs?: number;
+  log?: (line: string) => void;
 }
 
 const DEFAULT_DOWNLOAD_STALL_MS = 60_000;
 /** Shkrimet presin njëri-tjetrin: një callback që nuk vjen do i ndalte të gjitha, dhe bashkë sinkronizimin. */
 const DEFAULT_CALLBACK_TIMEOUT_MS = 30_000;
+
+/**
+ * Hash-i punon në fillin kryesor, bashkë me ekranin: lexon copa të vogla dhe e lëshon fillin pas çdo
+ * `HASH_TURN_MS`. Një madhësi e fiksuar do ishte ose e ngadaltë te një panel i shpejtë, ose e gjatë te një i
+ * ngadaltë (matur në Chromium me procesor 10 herë më të ngadaltë, SAM-017).
+ */
+const HASH_PIECE_BYTES = 64 * 1024;
+const HASH_TURN_MS = 8;
+/** Në vend të hash-it kur skedari nuk lexohet: nuk përputhet me asnjë sha256, dhe lexohet te log-u. */
+const UNREADABLE = 'palexueshem';
+
+/** Ekrani dhe kohëmatësit e marrin radhën. */
+const nextTurn = (): Promise<void> =>
+  new Promise((resolve) => {
+    setTimeout(resolve, 0);
+  });
 
 /** Shtegu i plotë virtual. `''` është vetë rrënja. */
 const full = (safe: string): string => (safe === '' ? ROOT : `${ROOT}/${safe}`);
@@ -61,7 +79,7 @@ function withHandle<T>(handle: TizenFileHandle, use: (handle: TizenFileHandle) =
   }
 }
 
-export class TizenStorage implements PlatformStorage {
+export class TizenStorage implements PlatformStorage, PlatformDigest {
   constructor(
     private readonly tizen: TizenApi,
     private readonly options: TizenStorageOptions,
@@ -134,6 +152,80 @@ export class TizenStorage implements PlatformStorage {
     );
   }
 
+  /** Hash-et e kësaj nisjeje, sipas shtegut. Çdo metodë që prek një skedar e harron hash-in e tij. */
+  private readonly hashes = new Map<string, Promise<string | null>>();
+
+  /**
+   * sha256 i skedarit, i lexuar me copa.
+   *
+   * Bërthama e verifikon çdo blob në çdo revizion të ri. Rezultati mbahet derisa skedari të ndryshojë ose
+   * app-i të rindizet: përndryshe çdo ndryshim në panel do rilexonte të gjithë bibliotekën.
+   *
+   * Dështimi i leximit nuk refuzohet, se do ta ndalte staging-un në çdo cikël pa e hequr skedarin:
+   * - `null` kur pajisja nuk lexon copa kaq të mëdha, por fillimin e lexon. Bërthama kontrollon atëherë
+   *   madhësinë dhe bajtat e parë, dhe ekrani nuk mbetet pa përmbajtje;
+   * - `UNREADABLE` kur nuk lexohet vetë skedari. Bërthama e fshin dhe e shkarkon sërish.
+   */
+  async sha256File(path: string): Promise<string | null> {
+    const safe = assertSafePath(path);
+    const known = this.hashes.get(safe);
+    if (known) return known;
+    const hash = this.hashInChunks(safe);
+    this.hashes.set(safe, hash);
+    return hash;
+  }
+
+  private async hashInChunks(safe: string): Promise<string | null> {
+    let handle: TizenFileHandle | undefined;
+    let offset = 0;
+    try {
+      handle = this.fs.openFile(full(safe), 'r');
+      const size = handle.seek(0, 'END');
+      handle.seek(0, 'BEGIN');
+      const hash = new Sha256();
+      let turnEnds = performance.now() + HASH_TURN_MS;
+      while (offset < size) {
+        const bytes = handle.readData(Math.min(HASH_PIECE_BYTES, size - offset));
+        if (bytes.length === 0) throw new Error('leximi nuk dha asnjë bajt');
+        hash.update(bytes);
+        offset += bytes.length;
+        if (offset < size && performance.now() >= turnEnds) {
+          await nextTurn();
+          turnEnds = performance.now() + HASH_TURN_MS;
+        }
+      }
+      return hash.finish();
+    } catch (error) {
+      const weaker = offset === 0 && this.readsHead(safe);
+      this.options.log?.(
+        `sha256: leximi i «${safe}» u ndal pas ${offset} bajtësh (${describe(error)}); ` +
+          (weaker ? 'verifikohen vetëm madhësia dhe bajtat e parë' : 'skedari quhet i prishur'),
+      );
+      return weaker ? null : UNREADABLE;
+    } finally {
+      try {
+        handle?.close();
+      } catch {
+        /* hash-i është llogaritur; mbyllja e një leximi nuk ndryshon asgjë në disk */
+      }
+    }
+  }
+
+  /** I njëjti lexim që bën bërthama kur `sha256File` kthen `null`. */
+  private readsHead(safe: string): boolean {
+    try {
+      return withHandle(this.fs.openFile(full(safe), 'r'), (handle) => handle.readData(16).length > 0);
+    } catch {
+      return false;
+    }
+  }
+
+  private forgetHash(safe: string): void {
+    for (const path of this.hashes.keys()) {
+      if (path === safe || path.startsWith(`${safe}/`)) this.hashes.delete(path);
+    }
+  }
+
   private writes: Promise<unknown> = Promise.resolve();
 
   /**
@@ -168,6 +260,7 @@ export class TizenStorage implements PlatformStorage {
         });
         await this.ensureParent(safe);
         await this.moveInto(staged, directoryOf(safe));
+        this.forgetHash(safe);
       } catch (error) {
         // Teksti mund të jetë një kredencial: ai që nuk arriti te vendi i vet nuk lihet në disk.
         await this.remove(staged).catch(() => undefined);
@@ -198,6 +291,8 @@ export class TizenStorage implements PlatformStorage {
     const safeTo = assertSafePath(to);
     if (!this.fs.pathExists(full(safeFrom))) throw new Error(`Skedari nuk ekziston: ${safeFrom}`);
     if (safeFrom === safeTo) return;
+    const hash = this.hashes.get(safeFrom);
+    this.forgetHash(safeFrom);
     const source = directoryOf(safeFrom);
     const target = directoryOf(safeTo);
     const name = nameOf(safeTo);
@@ -209,6 +304,9 @@ export class TizenStorage implements PlatformStorage {
       await this.ensureParent(safeTo);
       await this.moveInto(source === '' ? name : `${source}/${name}`, target);
     }
+    // Bajtat nuk ndryshuan: blob-i trashëgon hash-in e `.part`-it, dhe nuk lexohet dy herë.
+    this.forgetHash(safeTo);
+    if (hash) this.hashes.set(safeTo, hash);
   }
 
   private async ensureParent(safe: string): Promise<void> {
@@ -220,6 +318,7 @@ export class TizenStorage implements PlatformStorage {
   async remove(path: string, recursive = false): Promise<void> {
     const safe = assertSafePath(path);
     const target = full(safe);
+    this.forgetHash(safe);
     if (!this.fs.pathExists(target)) return;
     await this.callback<void>((resolve, reject) => {
       if (this.fs.isDirectory(target)) {
@@ -386,6 +485,7 @@ export class TizenStorage implements PlatformStorage {
         throw error;
       }
     }
+    this.forgetHash(safe);
     if (!this.fs.pathExists(full(safe))) {
       throw new Error(`tizen.download raportoi sukses, por «${safe}» nuk ekziston`);
     }

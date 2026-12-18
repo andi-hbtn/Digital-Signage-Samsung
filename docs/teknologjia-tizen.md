@@ -152,6 +152,7 @@ një adapter që nuk do shkruante asgjë (SAM-016).
 | `copyFile(burimi, destinacioni, overwrite)` | këtu `destinacioni` është **skedari** |
 | `rename(shtegu, emri)` | emër i thjeshtë, në të njëjtën dosje; një emër i zënë jep `IOError` |
 | `isFile`, `isDirectory` | hedhin `NotFoundError` për një shteg që nuk ekziston; `pathExists` kthen `false` |
+| `readData(sa)` | `InvalidValuesError` mbi një kufi që nuk jepet; çfarë kthen përtej fundit nuk thuhet |
 | `flush` | nuk garanton shkrimin në disk; `sync` dhe `close` e garantojnë |
 | metodat me callback, dhe ato `…NonBlocking` | kryhen në sfond, në rendin e thirrjes |
 | `download.start` | `-1` kur nuk ka rrjet; emri mund të ndryshojë «according to the platform policy» |

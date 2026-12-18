@@ -124,6 +124,48 @@ describe('hapat, një nga një, kundrejt `tizen`-it të rremë', () => {
     expect(answers.q1.text).toContain('INTERNAL');
   });
 
+  it('skedarët: zëvendësimi i një skedari vëzhgohet, dhe një çast pa të del si JO', async () => {
+    // Veprimi «mbaron në sfond» te shikimi i pestë, ndërsa laku i matësit ende vështron; callback-u vjen pas tij.
+    const watch = async (seenMeanwhile) => {
+      const { env, fake, answers, clock } = createStepEnv({ config: { replaceBytes: 4096 } });
+      const fs = fake.api.filesystem;
+      const source = `${M.DIR}/pergatitje/zevendesim.bin`;
+      const target = `${M.DIR}/zevendesim.bin`;
+      const { moveFile, pathExists } = fs;
+      let looks = null;
+      fs.moveFile = (from, to, overwrite, ok, fail) => {
+        if (from !== source) {
+          moveFile(from, to, overwrite, ok, fail);
+          return;
+        }
+        looks = 0;
+        clock.setTimeout(() => ok(target), 5);
+      };
+      fs.pathExists = (path) => {
+        if (looks !== null && path === source) {
+          looks += 1;
+          if (looks > 4) {
+            looks = null;
+            fake.files.set(target, fake.files.get(source));
+            fake.files.delete(source);
+          }
+        } else if (looks !== null && looks <= 2 && path === target) return seenMeanwhile;
+        return pathExists(path);
+      };
+      await run(M.steps.files, env);
+      return { result: env.report.results.q1_skedaret.zevendesimi, answer: answers.q1, left: [...fake.files.keys()] };
+    };
+
+    const gap = await watch(false);
+    expect(gap.result).toMatchObject({ verdikti: 'JO në një hap', vezhgime: 4, mungoi: 2 });
+    expect(gap.answer.kind).toBe('jo');
+
+    const steady = await watch(true);
+    expect(steady.result).toMatchObject({ verdikti: 'asnjë çast pa skedarin', vezhgime: 4, mungoi: 0, madhesiTjeter: 0 });
+    expect(steady.answer.kind).toBe('ok');
+    expect(steady.left).toEqual([`${M.DIR}/mbijetesa.txt`]);
+  });
+
   it('skedarët: një `moveFile` që nuk mbishkruan (adapteri mbështetet te ai) del si dështim me emër', async () => {
     const { env, fake, answers } = createStepEnv();
     const moveFile = fake.api.filesystem.moveFile;

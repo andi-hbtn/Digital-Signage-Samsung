@@ -18,7 +18,11 @@ import type {
  * përballojë dhe që një maketë e sjellshme do i fshihte:
  * - `openFile` hedh `NotFoundError` kur skedari mungon dhe `makeParents` është `false`;
  * - `createDirectory` hedh `IOError` kur dosja ekziston;
- * - `moveFile` pa `overwrite` hedh kur destinacioni ekziston;
+ * - `moveFile` merr **dosjen** e mbërritjes, e cila duhet të ekzistojë; emri i skedarit nuk ndryshon;
+ * - `rename` refuzon kur emri i ri ekziston;
+ * - `isFile` dhe `isDirectory` hedhin `NotFoundError` për një shteg që nuk ekziston;
+ * - veprimet me callback kryhen **pas** thirrjes, në radhë, siç thotë referenca («in background»): dy
+ *   thirrje të njëpasnjëshme ngatërrohen këtu njësoj si në pajisje;
  * - shkarkimi riemërton në `emri(1)` kur emri ekziston, si menaxheri i vërtetë i shkarkimeve.
  *
  * Kur SAM-002 mat diçka ndryshe në TV, ndryshohen bashkë ky skedar dhe `tizen-api.ts`.
@@ -40,7 +44,11 @@ export interface FakeTizen {
   setStorageUnits(units: TizenStorageUnit[] | Error): void;
   /** `writeData` hedh `IOError` sapo një skedar do kalonte këtë madhësi, si një disk i mbushur. */
   setDiskFullAt(bytes: number | undefined): void;
+  /** Ora e re për callback-et: një «rindezje» mban diskun, por jo orën virtuale të nisjes së kaluar. */
+  setDefer(defer: Defer): void;
 }
+
+export type Defer = (fn: () => void) => void;
 
 const error = (name: string, message: string): TizenError & Error =>
   Object.assign(new Error(message), { name });
@@ -48,15 +56,17 @@ const error = (name: string, message: string): TizenError & Error =>
 const parentOf = (path: string): string => path.split('/').slice(0, -1).join('/');
 
 /**
- * `defer` thërret callback-et e shkarkimit. Testet e matësit i japin orën e tyre virtuale: një kohëmatës
- * real do mbërrinte pasi ora virtuale ka kaluar afatin e ngecjes.
+ * `defer` thërret çdo callback. Testet e matësit i japin orën e tyre virtuale: një kohëmatës real do
+ * mbërrinte pasi ora virtuale ka kaluar afatin e ngecjes.
  */
 export function createFakeTizen(
   download: FakeDownload = { respond: () => new Uint8Array() },
-  defer: (fn: () => void) => void = (fn) => {
+  defer: Defer = (fn) => {
     setTimeout(fn, 0);
   },
 ): FakeTizen {
+  let currentDefer = defer;
+  const later: Defer = (fn) => currentDefer(fn);
   const files = new Map<string, Uint8Array>();
   const dirs = new Set<string>(['wgt-private']);
   const downloads: TizenDownloadRequest[] = [];
@@ -155,75 +165,108 @@ export function createFakeTizen(
         return handle(path, mode);
       },
       createDirectory(path, makeParents = true, onsuccess, onerror) {
-        if (exists(path)) {
-          onerror?.(error('IOError', `ekziston: ${path}`));
-          return;
-        }
-        if (!makeParents && !dirs.has(parentOf(path))) {
-          onerror?.(error('NotFoundError', `dosja mungon: ${parentOf(path)}`));
-          return;
-        }
-        ensureDirs(path);
-        onsuccess?.(path);
+        later(() => {
+          if (exists(path)) {
+            onerror?.(error('IOError', `ekziston: ${path}`));
+            return;
+          }
+          if (!makeParents && !dirs.has(parentOf(path))) {
+            onerror?.(error('NotFoundError', `dosja mungon: ${parentOf(path)}`));
+            return;
+          }
+          ensureDirs(path);
+          onsuccess?.(path);
+        });
       },
+      // Te fshirjet, callback-u merr shtegun e dosjes që e mbante, siç thotë `PathSuccessCallback`.
       deleteFile(path, onsuccess, onerror) {
-        if (!files.delete(path)) {
-          onerror?.(error('NotFoundError', `nuk ekziston: ${path}`));
-          return;
-        }
-        onsuccess?.(path);
+        later(() => {
+          if (!files.delete(path)) {
+            onerror?.(error('NotFoundError', `nuk ekziston: ${path}`));
+            return;
+          }
+          onsuccess?.(parentOf(path));
+        });
       },
       deleteDirectory(path, recursive = true, onsuccess, onerror) {
-        const prefix = `${path}/`;
-        const inside = [...files.keys(), ...dirs].some((key) => key.startsWith(prefix));
-        if (!dirs.has(path)) {
-          onerror?.(error('NotFoundError', `nuk ekziston: ${path}`));
-          return;
-        }
-        if (inside && !recursive) {
-          onerror?.(error('IOError', `dosja nuk është bosh: ${path}`));
-          return;
-        }
-        for (const key of [...files.keys()]) if (key.startsWith(prefix)) files.delete(key);
-        for (const key of [...dirs]) if (key.startsWith(prefix)) dirs.delete(key);
-        dirs.delete(path);
-        onsuccess?.(path);
+        later(() => {
+          const prefix = `${path}/`;
+          const inside = [...files.keys(), ...dirs].some((key) => key.startsWith(prefix));
+          if (!dirs.has(path)) {
+            onerror?.(error('NotFoundError', `nuk ekziston: ${path}`));
+            return;
+          }
+          if (inside && !recursive) {
+            onerror?.(error('IOError', `dosja nuk është bosh: ${path}`));
+            return;
+          }
+          for (const key of [...files.keys()]) if (key.startsWith(prefix)) files.delete(key);
+          for (const key of [...dirs]) if (key.startsWith(prefix)) dirs.delete(key);
+          dirs.delete(path);
+          onsuccess?.(parentOf(path));
+        });
       },
-      moveFile(path, destinationPath, overwrite = false, onsuccess, onerror) {
-        const bytes = files.get(path);
-        if (!bytes) {
-          onerror?.(error('NotFoundError', `nuk ekziston: ${path}`));
-          return;
-        }
-        if (files.has(destinationPath) && !overwrite) {
-          onerror?.(error('IOError', `destinacioni ekziston: ${destinationPath}`));
-          return;
-        }
-        if (!dirs.has(parentOf(destinationPath))) {
-          onerror?.(error('NotFoundError', `dosja mungon: ${parentOf(destinationPath)}`));
-          return;
-        }
-        files.set(destinationPath, bytes);
-        files.delete(path);
-        onsuccess?.(destinationPath);
+      moveFile(sourcePath, destinationPath, overwrite = false, onsuccess, onerror) {
+        later(() => {
+          const directory = destinationPath.replace(/\/$/, '');
+          const bytes = files.get(sourcePath);
+          if (!bytes || !dirs.has(directory)) {
+            onerror?.(error('NotFoundError', `nuk ekziston: ${bytes ? destinationPath : sourcePath}`));
+            return;
+          }
+          const target = `${directory}/${sourcePath.slice(sourcePath.lastIndexOf('/') + 1)}`;
+          if (files.has(target) && !overwrite) {
+            onerror?.(error('IOError', `destinacioni ekziston: ${target}`));
+            return;
+          }
+          files.delete(sourcePath);
+          files.set(target, bytes);
+          onsuccess?.(target);
+        });
+      },
+      rename(path, newName, onsuccess, onerror) {
+        if (newName === '' || newName.includes('/')) throw error('InvalidValuesError', `emër i pavlefshëm: ${newName}`);
+        later(() => {
+          const bytes = files.get(path);
+          const target = `${parentOf(path)}/${newName}`;
+          if (!bytes) {
+            onerror?.(error('NotFoundError', `nuk ekziston: ${path}`));
+            return;
+          }
+          if (exists(target)) {
+            onerror?.(error('IOError', `emri ekziston: ${target}`));
+            return;
+          }
+          files.delete(path);
+          files.set(target, bytes);
+          onsuccess?.(target);
+        });
       },
       listDirectory(path, onsuccess, onerror) {
-        if (!dirs.has(path)) {
-          onerror?.(error('NotFoundError', `nuk ekziston: ${path}`));
-          return;
-        }
-        const prefix = `${path}/`;
-        const names = new Set<string>();
-        for (const key of [...files.keys(), ...dirs]) {
-          if (!key.startsWith(prefix)) continue;
-          const rest = key.slice(prefix.length).split('/')[0];
-          if (rest) names.add(rest);
-        }
-        onsuccess([...names], path);
+        later(() => {
+          if (!dirs.has(path)) {
+            onerror?.(error('NotFoundError', `nuk ekziston: ${path}`));
+            return;
+          }
+          const prefix = `${path}/`;
+          const names = new Set<string>();
+          for (const key of [...files.keys(), ...dirs]) {
+            if (!key.startsWith(prefix)) continue;
+            const rest = key.slice(prefix.length).split('/')[0];
+            if (rest) names.add(rest);
+          }
+          onsuccess([...names], path);
+        });
       },
       pathExists: exists,
-      isFile: (path) => files.has(path),
-      isDirectory: (path) => dirs.has(path),
+      isFile(path) {
+        if (!exists(path)) throw error('NotFoundError', `nuk ekziston: ${path}`);
+        return files.has(path);
+      },
+      isDirectory(path) {
+        if (!exists(path)) throw error('NotFoundError', `nuk ekziston: ${path}`);
+        return dirs.has(path);
+      },
       toURI: (path) => `file:///opt/usr/home/owner/apps_rw/ABSignage1/data/${path.replace(/^wgt-private\//, '')}`,
     },
     DownloadRequest: class implements TizenDownloadRequest {
@@ -252,7 +295,7 @@ export function createFakeTizen(
         downloads.push(request);
         if (download.stall) return id;
         const result = download.respond(request.url, request.httpHeader ?? {});
-        defer(() => {
+        later(() => {
           if (canceled.includes(id)) return;
           if (result instanceof Error) {
             callback?.onfailed?.(id, error('NetworkError', result.message));
@@ -292,6 +335,9 @@ export function createFakeTizen(
     },
     setDiskFullAt(bytes) {
       diskFullAtBytes = bytes;
+    },
+    setDefer(next) {
+      currentDefer = next;
     },
   };
 }

@@ -1241,6 +1241,79 @@
     });
   }
 
+  /** Skedar me një bajt të përsëritur, në copa: `true` kur u shkrua i tëri. */
+  function writeBlock(env, path, bytes, value) {
+    var handle = null;
+    try {
+      handle = env.tizen.filesystem.openFile(path, 'w');
+      var chunk = new Uint8Array(Math.min(bytes, MB));
+      for (var i = 0; i < chunk.length; i += 1) chunk[i] = value;
+      for (var written = 0; written < bytes; written += chunk.length) handle.writeData(chunk);
+      handle.flush();
+      handle.close();
+      return { ok: true };
+    } catch (e) {
+      closeQuietly(handle);
+      return { ok: false, gabim: errorText(e) };
+    }
+  }
+
+  function sizeOf(env, path) {
+    var handle = null;
+    try {
+      handle = env.tizen.filesystem.openFile(path, 'r');
+      return handle.seek(0, 'END');
+    } catch (e) {
+      return -1;
+    } finally {
+      closeQuietly(handle);
+    }
+  }
+
+  /**
+   * A e zëvendëson `moveFile` skedarin në një hap? Referenca nuk e thotë, dhe prej saj varet nëse një
+   * ndërprerje rryme e humb gjendjen e player-it.
+   *
+   * Veprimi kryhet jashtë rrymës së faqes, ndaj ndërkohë skedari shihet pa pushim. Një çast pa të, ose me
+   * madhësi tjetër, e provon që nuk është në një hap. E kundërta nuk provohet: thuhet vetëm sa herë u pa.
+   */
+  function watchReplace(env, cb) {
+    var source = DIR + '/pergatitje/zevendesim.bin';
+    var target = DIR + '/zevendesim.bin';
+    var bytes = env.config.replaceBytes || 8 * MB;
+    var out = { bajt: bytes, vezhgime: 0, mungoi: 0, madhesiTjeter: 0 };
+    var before = writeBlock(env, target, bytes, 2);
+    var ready = before.ok ? writeBlock(env, source, bytes, 1) : before;
+    function finish(verdict) {
+      out.verdikti = verdict;
+      removeIfPresent(env, source, function () {
+        removeIfPresent(env, target, function () {
+          cb(out);
+        });
+      });
+    }
+    if (!ready.ok) {
+      finish('nuk u mat: ' + ready.gabim);
+      return;
+    }
+    tizenAsync(env, 30000, function (ok, fail) {
+      env.tizen.filesystem.moveFile(source, DIR + '/', true, ok, fail);
+      var until = env.now() + 3000;
+      // Kufiri i numrit: një orë që nuk ecën gjatë lakut nuk guxon ta ngrijë app-in.
+      while (out.vezhgime < 20000 && env.now() < until && exists(env, source)) {
+        out.vezhgime += 1;
+        if (!exists(env, target)) out.mungoi += 1;
+        else if (sizeOf(env, target) !== bytes) out.madhesiTjeter += 1;
+      }
+      out.uPaDeriNeFund = !exists(env, source);
+    }, function (r) {
+      if (!r.ok) finish('dështoi: ' + r.gabim);
+      else if (out.mungoi + out.madhesiTjeter > 0) finish('JO në një hap');
+      else if (out.uPaDeriNeFund) finish('asnjë çast pa skedarin');
+      else finish('nuk u pa: veprimi nisi pas vëzhgimit');
+    });
+  }
+
   /** Pyetja 1, pjesa e veprimeve: ato që adapteri bën, një nga një. */
   function stepFiles(env, done) {
     var fs = env.tizen && env.tizen.filesystem;
@@ -1256,8 +1329,9 @@
       for (var name in steps) if (has(steps, name) && !steps[name].ok) failed.push(name);
       var internal = out.njesite && out.njesite.ok ? internalUnit(out.njesite.vlera) : null;
       env.ui.answer('q1', (failed.length === 0 ? 'skedarët: të gjitha veprimet OK' : 'skedarët: dështuan ' + failed.join(', ')) +
+        (out.zevendesimi ? ' · zëvendësimi: ' + out.zevendesimi.verdikti + ' (' + out.zevendesimi.vezhgime + ' vëzhgime)' : '') +
         ' · ' + (internal ? internal.lloji + ' ' + internal.teLiraMB + ' MB të lira nga ' + internal.kapacitetiMB : 'STORAGE: ?'),
-      failed.length === 0 && out.api50 ? 'ok' : 'jo');
+      failed.length === 0 && out.api50 && !(out.zevendesimi && out.zevendesimi.verdikti === 'JO në një hap') ? 'ok' : 'jo');
       done();
     }
     if (!out.api50) {
@@ -1283,22 +1357,29 @@
         next();
       },
       function (next) {
+        // `rename`: kështu e merr një blob emrin e vet pas verifikimit.
         tizenAsync(env, 10000, function (ok, fail) {
-          fs.moveFile(DIR + '/prova.txt', DIR + '/prova-2.txt', false, ok, fail);
+          fs.rename(DIR + '/prova.txt', 'prova-2.txt', ok, fail);
         }, function (r) {
           steps.riemerto = r.ok ? { ok: exists(env, DIR + '/prova-2.txt') && !exists(env, DIR + '/prova.txt') } : r;
           next();
         });
       },
       function (next) {
-        // Rruga e adapterit: `.part` → `moveFile(…, overwrite: true)` mbi skedarin ekzistues.
-        writeText(env, DIR + '/a.txt', 'A');
+        // Rruga e çdo shkrimi të adapterit: `moveFile` merr dosjen, emri mbetet, dhe skedari i vjetër mbishkruhet.
+        writeText(env, DIR + '/pergatitje/b.txt', 'A');
         writeText(env, DIR + '/b.txt', 'B');
         tizenAsync(env, 10000, function (ok, fail) {
-          fs.moveFile(DIR + '/a.txt', DIR + '/b.txt', true, ok, fail);
+          fs.moveFile(DIR + '/pergatitje/b.txt', DIR + '/', true, ok, fail);
         }, function (r) {
           var after = readText(env, DIR + '/b.txt');
-          steps.mbishkruajMeMoveFile = r.ok ? { ok: after.ok && after.vlera === 'A' && !exists(env, DIR + '/a.txt') } : r;
+          steps.mbishkruajMeMoveFile = r.ok ? { ok: after.ok && after.vlera === 'A' && !exists(env, DIR + '/pergatitje/b.txt') } : r;
+          next();
+        });
+      },
+      function (next) {
+        watchReplace(env, function (r) {
+          out.zevendesimi = r;
           next();
         });
       },

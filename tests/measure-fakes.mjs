@@ -149,6 +149,9 @@ export function tableXhr(routes) {
 export function createTv({ base, config = {}, engine = {}, fake = createFakeTizen(), store = createFakeLocalStorage(), duid = 'ABCDEF12345678' }) {
   const { enforceCors = false, decoders = 2, stripsAuthorization = false, screenSaver = 'ok' } = engine;
   const clock = createClock();
+  fake.setDefer((fn) => {
+    clock.setTimeout(fn, 0);
+  });
   const elements = new Map();
   const playing = new Set();
   const tv = { clock, fake, store, elements, exits: 0, keydown: null, downloads: [], errors: [], screenSaver: [] };

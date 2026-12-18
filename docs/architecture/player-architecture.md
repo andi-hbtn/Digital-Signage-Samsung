@@ -65,8 +65,8 @@ the Tizen adapter has no reason to lower it.
 | Concern | `TIZEN_SIGNAGE` | `TIZEN_TV` |
 | --- | --- | --- |
 | `kind` | `TIZEN_SIGNAGE` | `TIZEN_TV` |
-| Files | `tizen.filesystem` under `wgt-private` (5.0 API: `openFile`, `createDirectory`, `listDirectory`, `moveFile`, `deleteFile`) | the same, **if SAM-002 proves it on a retail TV**, otherwise IndexedDB with no media store, as LG TV |
-| Download | `tizen.download` with `httpHeader` carrying the bearer token, to a `.part` name, then `moveFile` | the same, or `fetch` → `Blob` if the Download API is refused |
+| Files | `tizen.filesystem` under `wgt-private` (5.0 API: `openFile`, `createDirectory`, `listDirectory`, `moveFile`, `rename`, `deleteFile`) | the same, **if SAM-002 proves it on a retail TV**, otherwise IndexedDB with no media store, as LG TV |
+| Download | `tizen.download` with `httpHeader` carrying the bearer token, to a `.part` name, then `rename` | the same, or `fetch` → `Blob` if the Download API is refused |
 | `mediaSrc` | the file's real path as a URL (exact form `UNRESOLVED`, SAM-002) | the same, or `blob:` |
 | Free space | `tizen.systeminfo` storage property, else `null` → the configured budget | the same |
 | Identity | `samsung-<UUID v4>`, file + `localStorage`; the DUID is **not read** until SAM-002 proves it stable. Model from `webapis.productinfo.getRealModel()`, version `Tizen <platform.version>` from `systeminfo`, ≤30 characters | the same |
@@ -94,19 +94,21 @@ invariant holds **through the Tizen adapter**. That is the job of LG's conforman
 
 Two Tizen-specific risks get their own tests:
 
-1. **Atomic write without `rename` semantics.** `tizen.filesystem.moveFile` must replace the target
-   in one step, or the adapter must write-new-then-swap with a pointer file. Which one is decided by a
-   measurement, not assumed.
+1. **Atomic write.** `tizen.filesystem.moveFile` must replace the target in one step, or the adapter must
+   write-new-then-swap with a pointer file. The reference does not say; SAM-002 watches the file while it
+   is being replaced.
 2. **The download callback is not the end of the bytes.** A `oncompleted` callback is followed by a
    sha256 check over the file before it is named as a blob. A truncated file must never play.
 
 How the adapter meets them today (SAM-006, `tests/tizen-storage.test.ts`):
 
-- Writes go `.part` → `flush` (+ `sync` when present) → `close` → `moveFile(…, overwrite: true)`.
+- `moveFile` takes the destination **directory** and keeps the file name; `rename` takes a new name and
+  never overwrites (SAM-016). So a write goes to `staging/<path>` under its final name → `flush` (+ `sync`
+  when present) → `close` → `moveFile(…, directory, overwrite)`. Writes run one at a time, in call order.
   Whether that move is atomic on the TV is `UNRESOLVED` until SAM-002.
 - `download` checks the path with `assertSafePath` before starting, cancels after 60 s without
   progress, and removes the target on failure. The download manager renames the file (`name(1)`)
-  when the name is taken. The adapter moves it back to the requested name, and deletes it if the move
+  when the name is taken. The adapter renames it back to the requested name, and deletes it if that
   fails.
 - The real `ContentCache` runs over the adapter in the tests:
   - a truncated download ends as `failed`, with no blob and no `.part`;

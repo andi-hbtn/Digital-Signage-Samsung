@@ -6,8 +6,12 @@
  * është ajo që adapteri **pret**; `tests/fake-tizen.ts` e zbaton njësoj, ndaj testet provojnë
  * adapterin kundrejt këtij leximi, jo kundrejt një TV-je.
  *
+ * Një keqlexim këtu kalon çdo test, sepse i remi e përsërit. SAM-016 gjeti një të tillë: `moveFile` merr
+ * dosjen e mbërritjes, jo emrin e skedarit. Pas tij, çdo metodë u krahasua rresht për rresht me
+ * referencën (2026-12-18).
+ *
  * Çfarë mbetet `UNRESOLVED` derisa SAM-002 ta matë në një TV të vërtetë:
- * - a e zëvendëson `moveFile(…, overwrite: true)` skedarin në një hap (atomik);
+ * - a e zëvendëson `moveFile(…, overwrite: true)` skedarin në një hap (atomik): referenca nuk e thotë;
  * - a pranon `DownloadRequest` një destinacion nën `wgt-private/…`;
  * - a e luan `<video>` adresën që kthen `toURI()` (`file:///…`);
  * - a jepen privilegjet e skedarëve dhe të shkarkimit në një TV shitjeje.
@@ -54,10 +58,22 @@ export interface TizenFileSystemManager {
     onsuccess?: (path: string) => void,
     onerror?: TizenErrorCallback,
   ): void;
+  /**
+   * `destinationPath` është **dosja** ku shkon skedari, jo emri i ri: shembulli zyrtar
+   * `moveFile("documents/foo", "documents/foo_dir/", …)` jep `documents/foo_dir/foo`. Një dosje që nuk
+   * ekziston jep `NotFoundError`.
+   */
   moveFile(
-    path: string,
+    sourcePath: string,
     destinationPath: string,
     overwrite?: boolean,
+    onsuccess?: (path: string) => void,
+    onerror?: TizenErrorCallback,
+  ): void;
+  /** Emër i ri në të njëjtën dosje. `IOError` kur emri ekziston: nuk mbishkruan kurrë. */
+  rename(
+    path: string,
+    newName: string,
     onsuccess?: (path: string) => void,
     onerror?: TizenErrorCallback,
   ): void;
@@ -67,6 +83,7 @@ export interface TizenFileSystemManager {
     onerror?: TizenErrorCallback,
   ): void;
   pathExists(path: string): boolean;
+  /** `isFile` dhe `isDirectory` **hedhin** `NotFoundError` kur shtegu nuk ekziston; nuk kthejnë `false`. */
   isFile(path: string): boolean;
   isDirectory(path: string): boolean;
   toURI(path: string): string;
@@ -101,6 +118,7 @@ export interface TizenDownloadCallback {
 }
 
 export interface TizenDownloadManager {
+  /** ID-ja e shkarkimit, ose **`-1`** kur nuk ka rrjet. */
   start(request: TizenDownloadRequest, callback?: TizenDownloadCallback): number;
   cancel(downloadId: number): void;
 }

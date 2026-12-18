@@ -16,16 +16,30 @@ import type { TizenApi, TizenError, TizenFileHandle } from './tizen-api.js';
  */
 export const ROOT = 'wgt-private';
 
+/**
+ * Ku përgatitet çdo shkrim. `moveFile` merr dosjen e mbërritjes dhe e mban emrin e skedarit, ndaj teksti
+ * shkruhet këtu me emrin e vet përfundimtar dhe zhvendoset i tëri mbi të vjetrin (SAM-016).
+ */
+const STAGING = 'staging';
+
 export interface TizenStorageOptions {
   /** `false` te TV-ja derisa SAM-002 ta provojë: `download` dhe `mediaSrc` refuzojnë me emër. */
   localMedia: boolean;
   /** Sa ms pa asnjë `onprogress` para se shkarkimi të anulohet. */
   downloadStallMs?: number;
+  /** Sa ms pritet një callback i sistemit të skedarëve. Shkurtohet te testet. */
+  callbackTimeoutMs?: number;
 }
 
 const DEFAULT_DOWNLOAD_STALL_MS = 60_000;
+/** Shkrimet presin njëri-tjetrin: një callback që nuk vjen do i ndalte të gjitha, dhe bashkë sinkronizimin. */
+const DEFAULT_CALLBACK_TIMEOUT_MS = 30_000;
 
-const full = (safe: string): string => `${ROOT}/${safe}`;
+/** Shtegu i plotë virtual. `''` është vetë rrënja. */
+const full = (safe: string): string => (safe === '' ? ROOT : `${ROOT}/${safe}`);
+
+const directoryOf = (safe: string): string => safe.split('/').slice(0, -1).join('/');
+const nameOf = (safe: string): string => safe.slice(safe.lastIndexOf('/') + 1);
 
 function describe(error: unknown): string {
   if (error && typeof error === 'object' && 'message' in error) {
@@ -37,19 +51,6 @@ function describe(error: unknown): string {
 
 function fail(what: string, path: string, error: unknown): Error {
   return new Error(`${what} dështoi për «${path}» — ${describe(error)}`);
-}
-
-/** Një thirrje me callback si `Promise`. Një `throw` sinkron (p.sh. argument i gabuar) bëhet refuzim. */
-function callback<T>(
-  start: (resolve: (value: T) => void, reject: (error: TizenError) => void) => void,
-): Promise<T> {
-  return new Promise<T>((resolve, reject) => {
-    try {
-      start(resolve, reject);
-    } catch (error) {
-      reject(error as TizenError);
-    }
-  });
 }
 
 function withHandle<T>(handle: TizenFileHandle, use: (handle: TizenFileHandle) => T): T {
@@ -70,10 +71,38 @@ export class TizenStorage implements PlatformStorage {
     return this.tizen.filesystem;
   }
 
+  /**
+   * Një thirrje me callback si `Promise`. Një `throw` sinkron (p.sh. argument i gabuar) bëhet refuzim, dhe
+   * heshtja po ashtu, pas `callbackTimeoutMs`.
+   */
+  private callback<T>(
+    start: (resolve: (value: T) => void, reject: (error: TizenError) => void) => void,
+  ): Promise<T> {
+    const timeoutMs = this.options.callbackTimeoutMs ?? DEFAULT_CALLBACK_TIMEOUT_MS;
+    return new Promise<T>((resolve, reject) => {
+      const timer = setTimeout(
+        () => reject({ name: 'TimeoutError', message: `asnjë përgjigje pas ${timeoutMs} ms` } satisfies TizenError),
+        timeoutMs,
+      );
+      const refuse = (error: TizenError): void => {
+        clearTimeout(timer);
+        reject(error);
+      };
+      try {
+        start((value) => {
+          clearTimeout(timer);
+          resolve(value);
+        }, refuse);
+      } catch (error) {
+        refuse(error as TizenError);
+      }
+    });
+  }
+
   async mkdir(path: string): Promise<void> {
     const safe = assertSafePath(path);
     if (this.fs.pathExists(full(safe))) return;
-    await callback<void>((resolve, reject) =>
+    await this.callback<void>((resolve, reject) =>
       this.fs.createDirectory(full(safe), true, () => resolve(), reject),
     ).catch((error: unknown) => {
       throw fail('createDirectory', safe, error);
@@ -105,47 +134,85 @@ export class TizenStorage implements PlatformStorage {
     );
   }
 
+  private writes: Promise<unknown> = Promise.resolve();
+
   /**
-   * `${path}.part` → `flush` (+ `sync` kur ekziston) → `close` → `moveFile(…, overwrite: true)`.
+   * Shkrimet kryhen një nga një, në rendin e thirrjes.
    *
-   * Nëse app-i vdes para `moveFile`, mbetet vetëm `.part`, të cilin `list()` nuk e tregon dhe shkrimi
-   * i radhës e mbishkruan; `path` mban përmbajtjen e vjetër. A është vetë `moveFile` zëvendësim në një
-   * hap është `UNRESOLVED` (SAM-002): nëse matja tregon që nuk është, kalohet te një skedar-tregues dhe
-   * vendimi shkruhet si `ADR-SAM-001`.
+   * Bërthama shkruan të njëjtin skedar nga disa vende njëherësh (ora nga heartbeat-i dhe nga manifesti,
+   * radha nga luajtja dhe nga dërgimi). `openFile(…, 'w')` i të dytit do e cungonte skedarin e përgatitur
+   * ndërsa i pari ende po e zhvendos.
+   */
+  private inOrder<T>(work: () => Promise<T>): Promise<T> {
+    const run = this.writes.then(work, work);
+    this.writes = run.catch(() => undefined);
+    return run;
+  }
+
+  /**
+   * `staging/${path}` → `flush` (+ `sync` kur ekziston) → `close` → `moveFile(…, dosja, overwrite)`.
+   *
+   * Nëse app-i vdes para `moveFile`, `path` mban përmbajtjen e vjetër; mbetja te `staging/` mbishkruhet nga
+   * shkrimi i radhës. A është vetë `moveFile` zëvendësim në një hap është `UNRESOLVED` (SAM-002): nëse
+   * matja tregon që nuk është, kalohet te një skedar-tregues dhe vendimi shkruhet si `ADR-SAM-001`.
    */
   async writeTextAtomic(path: string, text: string): Promise<void> {
     const safe = assertSafePath(path);
-    const part = `${safe}.part`;
-    try {
-      withHandle(this.fs.openFile(full(part), 'w', true), (handle) => {
-        handle.writeString(text);
-        handle.flush();
-        if (typeof handle.sync === 'function') handle.sync();
-      });
-    } catch (error) {
-      throw fail('shkrimi', part, error);
-    }
-    await this.moveRaw(part, safe);
+    const staged = `${STAGING}/${safe}`;
+    await this.inOrder(async () => {
+      try {
+        withHandle(this.fs.openFile(full(staged), 'w', true), (handle) => {
+          handle.writeString(text);
+          handle.flush();
+          if (typeof handle.sync === 'function') handle.sync();
+        });
+        await this.ensureParent(safe);
+        await this.moveInto(staged, directoryOf(safe));
+      } catch (error) {
+        // Teksti mund të jetë një kredencial: ai që nuk arriti te vendi i vet nuk lihet në disk.
+        await this.remove(staged).catch(() => undefined);
+        throw error instanceof Error ? error : fail('shkrimi', safe, error);
+      }
+    });
   }
 
-  private async moveRaw(from: string, to: string): Promise<void> {
-    await callback<void>((resolve, reject) =>
-      this.fs.moveFile(full(from), full(to), true, () => resolve(), reject),
+  /** Emri nuk ndryshon. `/` në fund është forma e shembullit zyrtar (`"documents/foo_dir/"`). */
+  private async moveInto(from: string, directory: string): Promise<void> {
+    await this.callback<void>((resolve, reject) =>
+      this.fs.moveFile(full(from), `${full(directory)}/`, true, () => resolve(), reject),
     ).catch((error: unknown) => {
-      throw fail('moveFile', `${from} → ${to}`, error);
+      throw fail('moveFile', `${from} → ${directory}/`, error);
     });
+  }
+
+  private async rename(from: string, name: string): Promise<void> {
+    await this.callback<void>((resolve, reject) => this.fs.rename(from, name, () => resolve(), reject)).catch(
+      (error: unknown) => {
+        throw fail('rename', `${from} → ${name}`, error);
+      },
+    );
   }
 
   async move(from: string, to: string): Promise<void> {
     const safeFrom = assertSafePath(from);
     const safeTo = assertSafePath(to);
     if (!this.fs.pathExists(full(safeFrom))) throw new Error(`Skedari nuk ekziston: ${safeFrom}`);
-    await this.ensureParent(safeTo);
-    await this.moveRaw(safeFrom, safeTo);
+    if (safeFrom === safeTo) return;
+    const source = directoryOf(safeFrom);
+    const target = directoryOf(safeTo);
+    const name = nameOf(safeTo);
+    // `rename` refuzon mbi një emër që ekziston. Fshihet vetëm destinacioni vetë, kurrë një skedar tjetër
+    // me të njëjtin emër te dosja e burimit.
+    if (source === target) await this.remove(safeTo);
+    if (nameOf(safeFrom) !== name) await this.rename(full(safeFrom), name);
+    if (source !== target) {
+      await this.ensureParent(safeTo);
+      await this.moveInto(source === '' ? name : `${source}/${name}`, target);
+    }
   }
 
   private async ensureParent(safe: string): Promise<void> {
-    const parent = safe.split('/').slice(0, -1).join('/');
+    const parent = directoryOf(safe);
     if (parent) await this.mkdir(parent);
   }
 
@@ -154,7 +221,7 @@ export class TizenStorage implements PlatformStorage {
     const safe = assertSafePath(path);
     const target = full(safe);
     if (!this.fs.pathExists(target)) return;
-    await callback<void>((resolve, reject) => {
+    await this.callback<void>((resolve, reject) => {
       if (this.fs.isDirectory(target)) {
         this.fs.deleteDirectory(target, recursive, () => resolve(), reject);
       } else {
@@ -169,7 +236,7 @@ export class TizenStorage implements PlatformStorage {
   async list(path: string): Promise<string[]> {
     const safe = assertSafePath(path);
     if (!this.fs.pathExists(full(safe))) return [];
-    const names = await callback<string[]>((resolve, reject) =>
+    const names = await this.callback<string[]>((resolve, reject) =>
       this.fs.listDirectory(full(safe), (found) => resolve(found), reject),
     ).catch((error: unknown) => {
       throw fail('listDirectory', safe, error);
@@ -187,7 +254,7 @@ export class TizenStorage implements PlatformStorage {
     const systeminfo = this.tizen.systeminfo;
     if (!systeminfo) return null;
     try {
-      const units = await callback<Array<{ type: string; availableCapacity: number; isRemovable: boolean }>>(
+      const units = await this.callback<Array<{ type: string; availableCapacity: number; isRemovable: boolean }>>(
         (resolve, reject) => systeminfo.getPropertyValue('STORAGE', (value) => resolve(value.units), reject),
       );
       const internal = units.find((unit) => unit.type === 'INTERNAL') ?? units.find((unit) => !unit.isRemovable);
@@ -221,8 +288,8 @@ export class TizenStorage implements PlatformStorage {
    * Bajtat nuk kalojnë nëpër JS, si `Storage.copyFile` i SCAP-it te LG-ja. Tri gjëra që nuk lihen te
    * fati:
    * - **destinacioni fshihet më parë.** Menaxheri i shkarkimeve mund ta riemërtojë skedarin kur emri
-   *   ekziston (`emri(1)`); ndaj, nëse emri i kthyer nga `oncompleted` ndryshon, skedari zhvendoset te
-   *   emri i kërkuar;
+   *   ekziston (`emri(1)`); ndaj, nëse emri i kthyer nga `oncompleted` ndryshon, skedari merr prapë
+   *   emrin e kërkuar;
    * - **ngecja ka afat** (`downloadStallMs` pa asnjë `onprogress`): shkarkimi anulohet dhe refuzohet, që
    *   laku i sinkronizimit të mos presë përgjithmonë;
    * - **dështimi nuk lë gjurmë** në destinacion.
@@ -243,14 +310,12 @@ export class TizenStorage implements PlatformStorage {
     if (!manager || !Request) {
       throw new UnsupportedByPlatformError('Shkarkimi i medias në disk', '`tizen.download` mungon në këtë pajisje.');
     }
-    const segments = safe.split('/');
-    const fileName = segments[segments.length - 1] as string;
-    const directory = segments.slice(0, -1).join('/');
-    if (directory) await this.mkdir(directory);
+    const fileName = nameOf(safe);
+    await this.ensureParent(safe);
     await this.remove(safe);
 
     const stallMs = this.options.downloadStallMs ?? DEFAULT_DOWNLOAD_STALL_MS;
-    const destination = directory ? full(directory) : ROOT;
+    const destination = full(directoryOf(safe));
     let completedName: string;
     try {
       completedName = await new Promise<string>((resolve, reject) => {
@@ -287,6 +352,11 @@ export class TizenStorage implements PlatformStorage {
               reject(new Error('shkarkimi u anulua'));
             },
           });
+          if (id < 0) {
+            // Pa rrjet, `start` kthen -1. Asnjë callback nuk premtohet, ndaj nuk pritet afati i ngecjes.
+            reject(new Error('menaxheri i shkarkimeve nuk e nisi (-1): nuk ka rrjet'));
+            return;
+          }
           arm();
         } catch (error) {
           done();
@@ -305,15 +375,16 @@ export class TizenStorage implements PlatformStorage {
         throw new Error(`tizen.download ktheu një emër të papranueshëm: «${completedName}»`);
       }
       const renamed = `${destination}/${completedName}`;
-      await callback<void>((resolve, reject) =>
-        this.fs.moveFile(renamed, full(safe), true, () => resolve(), reject),
-      ).catch(async (error: unknown) => {
+      try {
+        await this.remove(safe);
+        await this.rename(renamed, fileName);
+      } catch (error) {
         // `aa.part(1)` nuk mbaron me `.part`, pra `list()` do ta tregonte: nuk lihet jetim.
-        await callback<void>((resolve, reject) => this.fs.deleteFile(renamed, () => resolve(), reject)).catch(
+        await this.callback<void>((resolve, reject) => this.fs.deleteFile(renamed, () => resolve(), reject)).catch(
           () => undefined,
         );
-        throw fail('moveFile', `${completedName} → ${safe}`, error);
-      });
+        throw error;
+      }
     }
     if (!this.fs.pathExists(full(safe))) {
       throw new Error(`tizen.download raportoi sukses, por «${safe}» nuk ekziston`);

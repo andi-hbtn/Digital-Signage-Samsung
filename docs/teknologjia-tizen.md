@@ -141,6 +141,22 @@ Auto Source Switching = Off.
 - Sa video njëkohësisht: `UNRESOLVED`. Si te LG-ja, `maxConcurrentVideos` nis te **1** dhe rritet vetëm
   me matje mbi një model dhe firmware të emërtuar.
 
+## Skedarët dhe shkarkimi: ku API-ja nuk sillet si pritet (2026-12-18, [zyrtar])
+
+Krahasuar rresht për rresht me referencat e Filesystem-it dhe të Download-it. E para nga këto na kushtoi
+një adapter që nuk do shkruante asgjë (SAM-016).
+
+| Thirrja | Çfarë thotë referenca |
+| --- | --- |
+| `moveFile(burimi, destinacioni, overwrite)` | `destinacioni` është **dosja**, e cila duhet të ekzistojë; emri nuk ndryshon. Atomiciteti nuk përmendet |
+| `copyFile(burimi, destinacioni, overwrite)` | këtu `destinacioni` është **skedari** |
+| `rename(shtegu, emri)` | emër i thjeshtë, në të njëjtën dosje; një emër i zënë jep `IOError` |
+| `isFile`, `isDirectory` | hedhin `NotFoundError` për një shteg që nuk ekziston; `pathExists` kthen `false` |
+| `flush` | nuk garanton shkrimin në disk; `sync` dhe `close` e garantojnë |
+| metodat me callback, dhe ato `…NonBlocking` | kryhen në sfond, në rendin e thirrjes |
+| `download.start` | `-1` kur nuk ka rrjet; emri mund të ndryshojë «according to the platform policy» |
+| një HTTP 404 te shkarkimi | nuk thuhet: mund të mbërrijë si skedar i plotë me faqen e gabimit |
+
 ## Mbrojtësi i ekranit (hulumtuar më 2026-12-18)
 
 - Del vetë pas një kohe pa aktivitet, dhe **app-i duhet ta fikë vetë** gjatë videos dhe imazheve

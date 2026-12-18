@@ -2,6 +2,13 @@
 
 The operational index: what is done, what is measured, what is blocked. Newest first.
 
+**SAM-016 DONE** (2026-12-18, dega `sam-016-puna-pa-tv`). Defekt kritik, i gjetur nga referenca e Samsung-ut.
+- `moveFile` merr **dosjen** e mbërritjes. Adapteri i jepte një skedar, ndaj asnjë shkrim nuk do kalonte në
+  pajisje: në vend të kodit të çiftimit, «Nisja dështoi». `tizen`-i i rremë kishte të njëjtin keqlexim.
+- Tani: `staging/` + `moveFile` te dosja, `rename` për blob-et, shkrime një nga një, afat për çdo callback.
+- **Mësimi:** kur shkruhet një i remë për një API, çdo metodë krahasohet me referencën, jo me kodin që e
+  përdor. Tabela e kurtheve: `docs/teknologjia-tizen.md`.
+
 **SAM-015 IN_PROGRESS** (2026-12-18, dega `sam-015-mbrojtesi-ekranit`, mbi `sam-002-matesi`). Task i ri.
 - TV-ja Samsung e nxjerr vetë mbrojtësin e ekranit (te OLED-et pas 2 minutash me të njëjtën pamje), dhe
   player-i nuk e fikte. Tani e fik te nisja dhe pas çdo kthimi: `src/platform/tizen/screen-saver.ts`, nga

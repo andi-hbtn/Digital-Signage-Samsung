@@ -6,7 +6,8 @@ import { UnsupportedByPlatformError } from '@lg/platform/not-implemented.js';
 import { UnsafePathError } from '@lg/platform/safe-path.js';
 import { describeConformance } from '@lg-tests/platform-conformance.js';
 import { createTizenPlatform } from '../src/platform/tizen/index.js';
-import { createFakeLocalStorage, createFakeTizen, type FakeDownload } from './fake-tizen.js';
+import { TizenStorage } from '../src/platform/tizen/storage.js';
+import { createFakeLocalStorage, createFakeTizen, type FakeDownload, type FakeTizen } from './fake-tizen.js';
 
 /**
  * Ruajtja Tizen (SAM-006), kundrejt `tizen`-it të rremë.
@@ -68,42 +69,48 @@ describe('ruajtja Tizen — ajo që suita e përbashkët nuk e sheh', () => {
     expect(await storage.readText('blobs/aa.part')).toBe('video');
   });
 
-  it('kur menaxheri e riemërton (`emri(1)`), skedari kthehet te emri i kërkuar', async () => {
-    const fake = createFakeTizen({ respond: () => bytes('e re') });
+  /**
+   * Një shkarkim i nisjes së mëparshme mbaron vonë dhe e zë emrin ndërsa i riu është në rrugë: menaxheri i
+   * platformës, jo app-i, i çon shkarkimet deri në fund. I riu mbërrin atëherë si `aa.part(1)`.
+   */
+  const lateArrival = () => {
+    const fake = createFakeTizen({
+      respond: () => {
+        fake.files.set('wgt-private/blobs/aa.part', bytes('e vjetër'));
+        return bytes('e re');
+      },
+    });
+    return fake;
+  };
+
+  it('kur menaxheri e riemërton (`emri(1)`), skedari merr prapë emrin e kërkuar', async () => {
+    const fake = lateArrival();
     const { storage } = createTizenPlatform('TIZEN_SIGNAGE', { tizen: fake.api });
-    // Një skedar i pafshirë me të njëjtin emër, si pas një ndërprerjeje — i shkruar drejt te i rremi,
-    // jashtë adapterit, që `remove()` i adapterit të mos e shohë si të tijin.
-    fake.dirs.add('wgt-private/blobs');
-    const originalDelete = fake.api.filesystem.deleteFile.bind(fake.api.filesystem);
-    fake.api.filesystem.deleteFile = (path, onsuccess) => onsuccess?.(path); // fshirja «humbet»
-    fake.files.set('wgt-private/blobs/aa.part', bytes('e vjetër'));
 
     await storage.download('https://cdn.example.com/a.mp4', 'blobs/aa.part', {});
-    fake.api.filesystem.deleteFile = originalDelete;
 
     expect(await storage.readText('blobs/aa.part')).toBe('e re');
     expect(fake.files.has('wgt-private/blobs/aa.part(1)')).toBe(false);
   });
 
   it('kur kthimi te emri i kërkuar dështon, skedari i riemërtuar nuk mbetet jetim', async () => {
-    const fake = createFakeTizen({ respond: () => bytes('e re') });
+    const fake = lateArrival();
     const { storage } = createTizenPlatform('TIZEN_SIGNAGE', { tizen: fake.api });
-    fake.dirs.add('wgt-private/blobs');
-    const fs = fake.api.filesystem;
-    const originalDelete = fs.deleteFile.bind(fs);
-    fs.deleteFile = (path, onsuccess) => onsuccess?.(path); // fshirja e parë «humbet», si më sipër
-    fake.files.set('wgt-private/blobs/aa.part', bytes('e vjetër'));
-    const originalMove = fs.moveFile.bind(fs);
-    fs.moveFile = (_from, _to, _overwrite, _onsuccess, onerror) => {
-      fs.deleteFile = originalDelete; // pastrimi pas dështimit duhet të fshijë vërtet
-      onerror?.({ name: 'IOError', message: 'disku u mbush' });
-    };
+    fake.api.filesystem.rename = (_path, _name, _ok, onerror) => onerror?.({ name: 'IOError', message: 'disku u mbush' });
 
     await expect(storage.download('https://x/a', 'blobs/aa.part', {})).rejects.toThrow(/disku u mbush/);
-    fs.moveFile = originalMove;
 
-    expect(fake.files.has('wgt-private/blobs/aa.part(1)')).toBe(false);
-    expect(await storage.list('blobs')).toEqual([]);
+    expect([...fake.files.keys()]).toEqual([]);
+  });
+
+  it('pa rrjet (`start` kthen -1), refuzohet menjëherë, jo pas afatit të ngecjes', async () => {
+    const fake = createFakeTizen();
+    const manager = fake.api.download;
+    if (!manager) throw new Error('i rremi duhet të ketë `download`');
+    manager.start = () => -1;
+    const { storage } = createTizenPlatform('TIZEN_SIGNAGE', { tizen: fake.api, downloadStallMs: 60_000 });
+
+    await expect(storage.download('https://x/a', 'blobs/aa.part', {})).rejects.toThrow(/nuk ka rrjet/);
   });
 
   it('një shkarkim i dështuar refuzon dhe nuk lë asgjë te destinacioni', async () => {
@@ -173,6 +180,116 @@ describe('ruajtja Tizen — ajo që suita e përbashkët nuk e sheh', () => {
     const { storage } = createTizenPlatform('TIZEN_SIGNAGE');
 
     await expect(storage.readText('state/a')).rejects.toBeInstanceOf(UnsupportedByPlatformError);
+  });
+});
+
+/**
+ * SAM-016: shkrimi sipas referencës zyrtare. `moveFile` merr **dosjen** e mbërritjes, dhe e dokumentuara
+ * është e vetmja formë që adapteri lejohet të përdorë.
+ */
+describe('shkrimi atomik dhe zhvendosja — sipas referencës, jo sipas hamendjes', () => {
+  const storageOver = (fake: FakeTizen, callbackTimeoutMs?: number): TizenStorage =>
+    new TizenStorage(fake.api, { localMedia: true, ...(callbackTimeoutMs === undefined ? {} : { callbackTimeoutMs }) });
+  const text = (fake: FakeTizen, path: string): string | null => {
+    const found = fake.files.get(`wgt-private/${path}`);
+    return found === undefined ? null : new TextDecoder().decode(found);
+  };
+
+  it('`moveFile` merr dosjen me `/` në fund, dhe skedari i përgatitur ka tashmë emrin përfundimtar', async () => {
+    const fake = createFakeTizen();
+    const calls: unknown[][] = [];
+    const original = fake.api.filesystem.moveFile;
+    fake.api.filesystem.moveFile = (from, to, overwrite, ok, fail) => {
+      calls.push([from, to, overwrite]);
+      original(from, to, overwrite, ok, fail);
+    };
+    const storage = storageOver(fake);
+
+    await storage.writeTextAtomic('state/activation.json', 'A');
+    await storage.writeTextAtomic('te-rrenja.json', 'B');
+
+    expect(calls).toEqual([
+      ['wgt-private/staging/state/activation.json', 'wgt-private/state/', true],
+      ['wgt-private/staging/te-rrenja.json', 'wgt-private/', true],
+    ]);
+    expect([...fake.files.keys()].sort()).toEqual(['wgt-private/state/activation.json', 'wgt-private/te-rrenja.json']);
+  });
+
+  it('shkrime të njëkohshme te i njëjti skedar: të gjitha mbarojnë, dhe fiton i fundit', async () => {
+    const fake = createFakeTizen();
+    const storage = storageOver(fake);
+    const versions = ['1', '22', '333', '4444'];
+
+    await Promise.all(versions.map((version) => storage.writeTextAtomic('state/clock.json', version)));
+
+    expect(text(fake, 'state/clock.json')).toBe('4444');
+  });
+
+  it('një callback që nuk vjen e lë përmbajtjen e vjetër, dhe nuk i mban peng shkrimet e tjera', async () => {
+    const fake = createFakeTizen();
+    const storage = storageOver(fake, 20);
+    await storage.writeTextAtomic('state/activation.json', 'e vjetër');
+    const original = fake.api.filesystem.moveFile;
+    fake.api.filesystem.moveFile = (from, to, overwrite, ok, fail) => {
+      if (!from.endsWith('activation.json')) original(from, to, overwrite, ok, fail);
+    };
+
+    const stuck = storage.writeTextAtomic('state/activation.json', 'e re');
+    const next = storage.writeTextAtomic('state/clock.json', 'ora');
+    await expect(stuck).rejects.toThrow(/TimeoutError/);
+    await next;
+
+    expect(text(fake, 'state/activation.json')).toBe('e vjetër');
+    expect(text(fake, 'state/clock.json')).toBe('ora');
+  });
+
+  it('një shkrim i dështuar nuk e lë tekstin te `staging/`: mund të jetë një kredencial', async () => {
+    const fake = createFakeTizen();
+    const storage = storageOver(fake);
+    fake.api.filesystem.moveFile = (_from, _to, _overwrite, _ok, onerror) => onerror?.({ name: 'IOError', message: 'disku u mbush' });
+
+    await expect(storage.writeTextAtomic('secrets/enrollment-token', 'dsg_SEKRET')).rejects.toThrow(/disku u mbush/);
+
+    expect([...fake.files.keys()]).toEqual([]);
+  });
+
+  it('`move` mbishkruan destinacionin, dhe `move` mbi vetveten nuk e humb skedarin', async () => {
+    const fake = createFakeTizen();
+    const storage = storageOver(fake);
+    await storage.writeTextAtomic('blobs/aa.part', 'e re');
+    await storage.writeTextAtomic('blobs/aa', 'e vjetër');
+
+    await storage.move('blobs/aa.part', 'blobs/aa');
+    expect(text(fake, 'blobs/aa')).toBe('e re');
+    expect(text(fake, 'blobs/aa.part')).toBeNull();
+
+    await storage.move('blobs/aa', 'blobs/aa');
+    expect(text(fake, 'blobs/aa')).toBe('e re');
+  });
+
+  it('`move` mes dosjeve, me të njëjtin emër dhe me emër tjetër', async () => {
+    const fake = createFakeTizen();
+    const storage = storageOver(fake);
+    await storage.writeTextAtomic('a/x', '1');
+    await storage.move('a/x', 'b/c/x');
+    expect(text(fake, 'b/c/x')).toBe('1');
+
+    await storage.writeTextAtomic('a/x', '2');
+    await storage.move('a/x', 'b/y');
+    expect(text(fake, 'b/y')).toBe('2');
+    expect(text(fake, 'a/x')).toBeNull();
+  });
+
+  it('`move` me emër tjetër nuk prek një skedar të huaj me atë emër te dosja e burimit', async () => {
+    const fake = createFakeTizen();
+    const storage = storageOver(fake);
+    await storage.writeTextAtomic('a/x', 'burimi');
+    await storage.writeTextAtomic('a/y', 'i huaj');
+
+    await expect(storage.move('a/x', 'b/y')).rejects.toThrow(/emri ekziston/);
+
+    expect(text(fake, 'a/x')).toBe('burimi');
+    expect(text(fake, 'a/y')).toBe('i huaj');
   });
 });
 

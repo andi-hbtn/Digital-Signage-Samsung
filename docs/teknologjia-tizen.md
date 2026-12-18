@@ -141,6 +141,18 @@ Auto Source Switching = Off.
 - Sa video njëkohësisht: `UNRESOLVED`. Si te LG-ja, `maxConcurrentVideos` nis te **1** dhe rritet vetëm
   me matje mbi një model dhe firmware të emërtuar.
 
+## Mbrojtësi i ekranit (hulumtuar më 2026-12-18)
+
+- Del vetë pas një kohe pa aktivitet, dhe **app-i duhet ta fikë vetë** gjatë videos dhe imazheve
+  **[zyrtar]**. Thirrja është `webapis.appcommon.setScreenSaver(…SCREEN_SAVER_OFF, ok, fail)`, për TV dhe
+  B2B.
+- Koha ndryshon sipas panelit:
+  - te OLED-et, 2 minuta me të njëjtën pamje, dhe cilësimet e TV-së nuk e fikin **[zyrtar]**;
+  - te LCD-të e vendos «Auto Protection Time»; te KU6470 parazgjedhja është 2 orë **[zyrtar]**.
+- Me «Auto Protection Time» të fikur, thirrja nuk ka efekt **[zyrtar]**.
+- Dokumentet nuk thonë cili privilegj duhet, a mbijeton gjendja pas daljes dhe kthimit, dhe a e ndal vetë
+  një `<video>`. Matet te SAM-002, pyetja 10.
+
 ## Çfarë mbetet `UNRESOLVED`, dhe ku matet
 
 Të gjitha te `tasks/P0/SAM-002.md`:
@@ -154,6 +166,7 @@ Të gjitha te `tasks/P0/SAM-002.md`:
 7. A rinis TV-ja app-in vetë pas rrymës («Autorun Last App»)?
 8. A mbijeton app-i i Developer Mode pas javësh, dhe pas fikjes së Developer Mode?
 9. Cilat veçori JS dhe formate (HEVC, VP9, AV1, WebP, AVIF) i ka modeli i provës?
+10. A e ndal `setScreenSaver` mbrojtësin e ekranit, me privilegjet e player-it?
 
 ## Burimet
 
@@ -169,7 +182,14 @@ Zyrtare (Samsung Developers):
 [Command Line Interface](https://developer.samsung.com/smarttv/develop/getting-started/using-sdk/command-line-interface.html) ·
 [VS Code extension (TV)](https://developer.samsung.com/smarttv/develop/tools/additional-tools/vscode-extension-new.html) ·
 [VS Code extension (Signage)](https://developer.samsung.com/signage/develop/extension-libraries/vscode-extension.html) ·
-[TV Extension release history](https://developer.samsung.com/smarttv/develop/tools/tv-extension/release-history.html)
+[TV Extension release history](https://developer.samsung.com/smarttv/develop/tools/tv-extension/release-history.html) ·
+[Setting Screensaver, TV](https://developer.samsung.com/smarttv/develop/guides/fundamentals/setting-screensaver.html) ·
+[Setting Screensaver, Signage](https://developer.samsung.com/signage/develop/guides/fundamentals/setting-screensaver.html) ·
+[AppCommon API](https://developer.samsung.com/smarttv/develop/api-references/samsung-product-api-references/appcommon-api.html)
+
+Zyrtare (Samsung Support):
+[mbrojtësi i ekranit te OLED-et](https://www.samsung.com/ie/support/tv-audio-video/how-samsung-oled-tv-displays-are-protected-with-logo-detection-and-screen-saver) ·
+[«Auto Protection Time» te KU6470](https://www.samsung.com/in/support/tv-audio-video/how-to-prevent-screen-burn-in-series-6-4k-uhd-tv)
 
 Të treta:
 [Custom App Deployment Guide, OH46DX Tizen 8.0](https://gist.github.com/aweussom/28c7e9f06fee0eb7db91476d800cbfa0) ·

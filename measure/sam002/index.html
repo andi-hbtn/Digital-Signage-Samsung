@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="sq">
+<head>
+  <meta charset="utf-8">
+  <title>ABSMatje2</title>
+  <style>
+    /* Pa font të jashtëm dhe pa framework: faqja hapet pa rrjet. Gjithçka në një ekran 1920×1080. */
+    html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; background: #0f172a; color: #e2e8f0;
+                 font: 22px/1.3 sans-serif; }
+    header { padding: 24px 48px 0; }
+    h1 { margin: 0; font-size: 36px; color: #f8fafc; }
+    #gjendja { margin-top: 4px; color: #38bdf8; min-height: 30px; }
+    table { margin: 8px 48px 0; width: 1824px; border-collapse: collapse; table-layout: fixed; }
+    td { padding: 3px 12px 3px 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    td:first-child { width: 330px; color: #94a3b8; }
+    /* Motori i vjetër e mbush këtë rresht me shumë emra: lexohet në dy rreshta, jo i prerë. */
+    td.gjate { white-space: normal; font-size: 18px; }
+    .ok { color: #4ade80; }
+    .jo { color: #f87171; }
+    .pyetje { color: #fbbf24; }
+    /* Provat e videos: AVPlay majtas (drejtkëndëshi te `setDisplayRect`), `<video>` djathtas. */
+    #avplayer { position: absolute; left: 0; top: 720px; width: 640px; height: 360px; }
+    #videot { position: absolute; left: 640px; top: 720px; width: 1280px; height: 360px; display: flex; gap: 8px;
+              align-items: flex-start; }
+    #videot video { max-height: 360px; background: #000; }
+    footer { position: absolute; left: 48px; top: 684px; color: #64748b; font-size: 20px; }
+  </style>
+  <!-- Biblioteka e Samsung-ut: ekziston vetëm në TV/emulator. Në shfletues mungon, dhe matësi e raporton. -->
+  <script src="$WEBAPIS/webapis/webapis.js"></script>
+</head>
+<body>
+  <header>
+    <h1>ABSignage · matjet e TV-së (SAM-002)</h1>
+    <div id="gjendja">Duke nisur…</div>
+  </header>
+  <table>
+    <tr><td>Serveri i provës</td><td id="pergjigja-serveri" class="pergjigje">…</td></tr>
+    <tr><td>0 · Motori</td><td id="pergjigja-q0" class="pergjigje">…</td></tr>
+    <tr><td>1 · Skedarët</td><td id="pergjigja-q1" class="pergjigje">…</td></tr>
+    <tr><td>1 · Mbushja e diskut</td><td id="pergjigja-q1m" class="pergjigje">…</td></tr>
+    <tr><td>2 · Shkarkimi 200 MB</td><td id="pergjigja-q2" class="pergjigje">…</td></tr>
+    <tr><td>3 · Authorization</td><td id="pergjigja-q3" class="pergjigje">…</td></tr>
+    <tr><td>4 · CORS</td><td id="pergjigja-q4" class="pergjigje">…</td></tr>
+    <tr><td>5 · Luajtja lokale</td><td id="pergjigja-q5" class="pergjigje">…</td></tr>
+    <tr><td>5 · AVPlay</td><td id="pergjigja-q5av" class="pergjigje">…</td></tr>
+    <tr><td>6 · Dekoderat</td><td id="pergjigja-q6" class="pergjigje">…</td></tr>
+    <tr><td>7 · Identiteti</td><td id="pergjigja-q7" class="pergjigje">…</td></tr>
+    <tr><td>8 · Nisja</td><td id="pergjigja-q8" class="pergjigje">…</td></tr>
+    <tr><td>9 · Formatet</td><td id="pergjigja-q9" class="pergjigje">…</td></tr>
+    <tr><td>9 · JS dhe API-të</td><td id="pergjigja-q9js" class="pergjigje gjate">…</td></tr>
+    <tr><td>10 · Mbrojtësi i ekranit</td><td id="pergjigja-q10" class="pergjigje">…</td></tr>
+  </table>
+  <footer>Mos e fik TV-në gjatë suitës. Raporti: laptopi, build/measure-reports/</footer>
+  <div id="videot"></div>
+  <object id="avplayer" type="application/avplayer"></object>
+  <script src="config.js"></script>
+  <script src="measure.js"></script>
+  <script>window.SAM002.start(window, window.SAM002_CONFIG);</script>
+</body>
+</html>

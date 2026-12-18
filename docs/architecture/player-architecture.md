@@ -28,7 +28,9 @@ Digital-Signage-Samsung/          (this repository)
 │  ├─ main.ts                     picks the adapter by track, calls startPlayer
 │  └─ platform/tizen/             one adapter; `kind` selects the capabilities
 ├─ tools/                         build · check-core · check-syntax · package (.wgt) · sssp-config · install
-├─ measure/hello/                 the SAM-001/002 measurement app (ES5, no build)
+│                                 measure-server · measure-media · package-measure (SAM-002)
+├─ measure/hello/                 SAM-001: proves the sign → install → launch chain (ES5, no build)
+├─ measure/sam002/                SAM-002: the ten questions, with the adapter's own Tizen calls (ES5, no build)
 ├─ tests/                         pin, boundary rule, .wgt checks, adapter
 ├─ core.lock                      the LG commit this repository is verified against
 └─ certs/                         NOT in git — author.p12, distributor.p12, profile
@@ -142,6 +144,7 @@ npm run install:tv -- --target <ip>[:26101]        # sdb connect + tizen install
 | Adapter | here, Vitest with a fake `tizen` / `webapis` global | the adapter honours `Platform` the same way `web` does (today: the stub refuses honestly) |
 | Boundary | `tests/boundary-rule.test.ts` | no webOS adapter and no relative path into LG |
 | Package | `tests/wgt-checks.test.mjs`, then `package:*` on the real `.wgt` | `config.xml`, `sssp_config.xml`, ZIP integrity |
+| Measurement tool | `tests/measure-*.test.mjs` | the SAM-002 app reads a permissive, a strict and an offline platform correctly; it proves the tool, never the TV |
 | Pin | `check:core` | this build runs the core that was tested |
 | Bundle floor | `check:syntax`, LG's `floor-checks.mjs` loaded from the sibling | no syntax or API newer than the floor reaches a TV |
 | Device | `docs/reports/`, model + firmware + Tizen version | what only hardware answers |

@@ -17,6 +17,10 @@
     "package:tv": "node tools/package.mjs tv",
     "sssp-config": "node tools/sssp-config.mjs",
     "install:tv": "node tools/install.mjs",
+    "measure:server": "node tools/measure-server.mjs",
+    "measure:media": "node tools/measure-media.mjs",
+    "package:measure": "node tools/package-measure.mjs",
+    "install:measure": "node tools/install.mjs --app",
     "gate": "npm run check:core && npm run lint && npm run typecheck && npm run test && npm run build:signage && npm run build:tv && npm run check:syntax"
   },
   "devDependencies": {

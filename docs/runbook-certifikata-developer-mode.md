@@ -52,15 +52,23 @@ Hapet nga **Certificate Manager**, me njërën nga këto:
 
 ## 5. Prova që gjithçka punon
 
-Pasi hapat 1–4 të jenë bërë, instaloj «hello Tizen» (`measure/hello/`) në TV-në tënde. Ai shfaq në
-ekran:
+Pasi hapat 1–4 të jenë bërë dhe Tizen CLI të jetë instaluar, «hello Tizen» (`measure/hello/`) shkon në
+TV me dy komanda:
+
+```bash
+npm run package:measure -- hello
+npm run install:measure -- hello --target <ip-e-TV-së>
+```
+
+Ai shfaq në ekran:
 - versionin e Tizen-it;
 - Chromium-in;
 - modelin;
 - firmware-in;
 - DUID-in.
 
-Ky është kriteri i mbylljes së SAM-001.
+Ky është kriteri i mbylljes së SAM-001. Hapi tjetër është seanca e matjeve:
+`docs/runbook-matjet-sam002.md`.
 
 ## Gabimet e njohura **[i tretë]**
 

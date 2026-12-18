@@ -29,6 +29,8 @@ export interface TizenFileHandle {
   readString(count?: number, inputEncoding?: string): string;
   writeString(inputString: string, outputEncoding?: string): number;
   readData(size?: number): Uint8Array;
+  /** Shkrim binar. Player-i shkruan vetëm tekst; e përdor app-i i matjeve të SAM-002 (`measure/sam002`). */
+  writeData?(data: Uint8Array): void;
   flush(): void;
   sync?(): void;
   close(): void;

@@ -1,6 +1,8 @@
 # Raportet — matjet në pajisje
 
-Këtu shkon çdo matje mbi një TV ose panel Samsung. Matja e parë është **SAM-002**.
+Këtu shkon çdo matje mbi një TV ose panel Samsung. Matja e parë është **SAM-002**; si bëhet seanca
+është te `docs/runbook-matjet-sam002.md`. Raportet JSON të app-it mbeten te `build/measure-reports/`, jashtë
+git-it. Këtu shkruhet përfundimi i tyre.
 
 Çdo raport mban, pa përjashtim:
 

@@ -37,6 +37,8 @@ export interface FakeTizen {
   downloads: TizenDownloadRequest[];
   canceled: number[];
   setStorageUnits(units: TizenStorageUnit[] | Error): void;
+  /** `writeData` hedh `IOError` sapo një skedar do kalonte këtë madhësi, si një disk i mbushur. */
+  setDiskFullAt(bytes: number | undefined): void;
 }
 
 const error = (name: string, message: string): TizenError & Error =>
@@ -44,7 +46,16 @@ const error = (name: string, message: string): TizenError & Error =>
 
 const parentOf = (path: string): string => path.split('/').slice(0, -1).join('/');
 
-export function createFakeTizen(download: FakeDownload = { respond: () => new Uint8Array() }): FakeTizen {
+/**
+ * `defer` thërret callback-et e shkarkimit. Testet e matësit i japin orën e tyre virtuale: një kohëmatës
+ * real do mbërrinte pasi ora virtuale ka kaluar afatin e ngecjes.
+ */
+export function createFakeTizen(
+  download: FakeDownload = { respond: () => new Uint8Array() },
+  defer: (fn: () => void) => void = (fn) => {
+    setTimeout(fn, 0);
+  },
+): FakeTizen {
   const files = new Map<string, Uint8Array>();
   const dirs = new Set<string>(['wgt-private']);
   const downloads: TizenDownloadRequest[] = [];
@@ -54,6 +65,7 @@ export function createFakeTizen(download: FakeDownload = { respond: () => new Ui
     { type: 'USB_HOST', capacity: 16_000_000_000, availableCapacity: 15_000_000_000, isRemovable: true },
   ];
   let nextId = 1;
+  let diskFullAtBytes: number | undefined;
 
   const ensureDirs = (path: string): void => {
     const parts = path.split('/');
@@ -100,6 +112,19 @@ export function createFakeTizen(download: FakeDownload = { respond: () => new Ui
         const out = bytes.slice(position, size === undefined ? undefined : position + size);
         position += out.length;
         return out;
+      },
+      writeData(data) {
+        guard();
+        if (mode === 'r') throw error('IOError', 'handle vetëm për lexim');
+        if (diskFullAtBytes !== undefined && position + data.length > diskFullAtBytes) {
+          throw error('IOError', 'No space left on device');
+        }
+        const before = files.get(path) ?? new Uint8Array();
+        const merged = new Uint8Array(Math.max(before.length, position + data.length));
+        merged.set(before);
+        merged.set(data, position);
+        files.set(path, merged);
+        position += data.length;
       },
       flush() {
         guard();
@@ -226,7 +251,7 @@ export function createFakeTizen(download: FakeDownload = { respond: () => new Ui
         downloads.push(request);
         if (download.stall) return id;
         const result = download.respond(request.url, request.httpHeader ?? {});
-        setTimeout(() => {
+        defer(() => {
           if (canceled.includes(id)) return;
           if (result instanceof Error) {
             callback?.onfailed?.(id, error('NetworkError', result.message));
@@ -239,7 +264,7 @@ export function createFakeTizen(download: FakeDownload = { respond: () => new Ui
           files.set(`${directory}/${name}`, result);
           callback?.onprogress?.(id, result.length, result.length);
           callback?.oncompleted?.(id, `/opt/usr/home/owner/apps_rw/ABSignage1/data/${directory.replace(/^wgt-private\/?/, '')}/${name}`);
-        }, 0);
+        });
         return id;
       },
       cancel(id: number): void {
@@ -263,6 +288,9 @@ export function createFakeTizen(download: FakeDownload = { respond: () => new Ui
     canceled,
     setStorageUnits(value) {
       units = value;
+    },
+    setDiskFullAt(bytes) {
+      diskFullAtBytes = bytes;
     },
   };
 }

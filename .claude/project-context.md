@@ -2,6 +2,14 @@
 
 The operational index: what is done, what is measured, what is blocked. Newest first.
 
+**SAM-002 IN_PROGRESS** (2026-12-18, dega `sam-002-matesi`). Mjeti është gati, seanca në TV jo.
+- `measure/sam002/` (paketa `ABSMatje02`): ES5 pa build, dhjetë pyetjet në ekran dhe në një raport JSON.
+  `npm run measure:media`, `measure:server`, `package:measure`, `install:measure`.
+- Pyetja 10 e re: mbrojtësi i ekranit. Samsung-u kërkon që app-i ta fikë vetë; **player-i ende nuk e bën**
+  → SAM-015.
+- 98 teste për mjetin, 25 prova negative, suita e plotë në një Chromium të vërtetë.
+- **Mbetet:** SAM-001 (pronari), pastaj seanca sipas `docs/runbook-matjet-sam002.md`.
+
 **SAM-012 gjetje** (2026-12-17, dega `sam-012-paneli`). Raportimi i përditësimit «si LG-ja» nuk ekziston
 as te LG-ja: bërthama ka vetëm vendimin, pa `PlayerApi` dhe pa lidhje (pret LG-013). Te Samsung-u
 paneli përditësohet vetë nga `sssp_config.xml`. **Vendim i pronarit:** A (versioni nga heartbeat-i,

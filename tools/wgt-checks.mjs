@@ -62,13 +62,22 @@ const attribute = (tag, name) => {
   return match ? match[1] : null;
 };
 
+/** Identiteti i player-it. App-et e matjes kanë të tyren (`tools/measure-apps.mjs`). */
+export const PLAYER_IDENTITY = { packageId: PACKAGE_ID, applicationId: APPLICATION_ID, widget: WIDGET_NAME };
+
+/** Privilegjet e deklaruara, të renditura, pa përsëritje. */
+export function privilegesOf(xml) {
+  const names = [...xml.matchAll(/<tizen:privilege\s+name="([^"]*)"/g)].map((match) => match[1]);
+  return [...new Set(names)].sort();
+}
+
 /**
  * `config.xml` i paketës, kundrejt asaj që ky repo pret.
  *
  * Kontrolli është me shprehje, jo me parser XML, me qëllim: forma vjen nga `config/config.xml` i këtij
  * repo-ja, jo nga bota, dhe një parser do ishte varësia e parë e mjeteve vetëm për këtë.
  */
-export function checkConfigXml(xml, { expectedVersion }) {
+export function checkConfigXml(xml, { expectedVersion, identity = PLAYER_IDENTITY }) {
   const problems = [];
   if (xml.includes('{{VERSION}}')) problems.push('`{{VERSION}}` nuk u zëvendësua — build-i nuk e vulosi versionin');
 
@@ -84,16 +93,20 @@ export function checkConfigXml(xml, { expectedVersion }) {
   const application = /<tizen:application\b[^>]*>/.exec(xml)?.[0];
   if (!application) return [...problems, 'mungon `<tizen:application>`'];
   const pkg = attribute(application, 'package');
-  if (pkg !== PACKAGE_ID) problems.push(`package="${pkg}", duhet ${PACKAGE_ID} (nuk ndryshon pas instalimit të parë)`);
-  if (attribute(application, 'id') !== APPLICATION_ID) {
-    problems.push(`id="${attribute(application, 'id')}", duhet ${APPLICATION_ID}`);
+  if (pkg !== identity.packageId) {
+    problems.push(`package="${pkg}", duhet ${identity.packageId} (nuk ndryshon pas instalimit të parë)`);
+  }
+  if (attribute(application, 'id') !== identity.applicationId) {
+    problems.push(`id="${attribute(application, 'id')}", duhet ${identity.applicationId}`);
   }
   if (attribute(application, 'required_version') !== REQUIRED_VERSION) {
     problems.push(`required_version="${attribute(application, 'required_version')}", dyshemeja është ${REQUIRED_VERSION}`);
   }
   if (!/<tizen:profile\s+name="tv-samsung"\s*\/>/.test(xml)) problems.push('profili duhet `tv-samsung`');
   const name = /<name>([^<]*)<\/name>/.exec(xml)?.[1];
-  if (name !== WIDGET_NAME) problems.push(`<name>${name}</name>, duhet ${WIDGET_NAME} (= emri i .wgt dhe <widgetname>)`);
+  if (name !== identity.widget) {
+    problems.push(`<name>${name}</name>, duhet ${identity.widget} (= emri i .wgt dhe <widgetname>)`);
+  }
   if (!/<content\s+src="index\.html"\s*\/>/.test(xml)) problems.push('`<content src="index.html"/>` mungon');
   if (!/<access\s+origin="\*"/.test(xml)) {
     problems.push('`<access origin="*">` mungon — kërkesat drejt API-s bllokohen në heshtje');

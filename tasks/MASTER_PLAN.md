@@ -3,7 +3,7 @@
 The roadmap for this repository. It must reflect **actual repository state**, not intent. If it
 disagrees with the filesystem, the filesystem is right and this file is stale.
 
-Last updated: 2026-12-17 (SAM-012: gjetje — raportimi i përditësimit nuk ka rrugë as te LG-ja; dy rrugë për vendim të pronarit). Para kësaj: 2026-12-17 (SAM-010 IN_PROGRESS: udhëzuesi i instalimit në TV si DRAFT, me tabelën e matjeve për rrymën dhe Developer Mode). Para kësaj: 2026-12-17 (SAM-009 IN_PROGRESS: outbox-et, gabimet dhe heartbeat-i i bërthamës provuar përmes ruajtjes Tizen, me rindezje dhe rikthim rrjeti; pa kod të ri). Para kësaj: 2026-12-17 (SAM-005 IN_PROGRESS: identiteti `samsung-<UUID>` dhe sekretet në dy kopje, skedar + `localStorage`; aktivizimi i vërtetë i LG-së kalon mbi adapterin Tizen; mbeten provat në TV). Para kësaj: 2026-12-17 (SAM-006 IN_PROGRESS: ruajtja Tizen e shkruar dhe e provuar me `tizen` të rremë, suita e konformitetit e LG-së kalon; mbeten 24 orët offline dhe raporti i pajisjes, që presin SAM-002; LG-040 te LG-ja). Para kësaj: 2026-12-17 (SAM-004 DONE: backend-i njeh `TIZEN_*` dhe `WGT`, TASK-903 te `digital-signage`; ADR-018 u zhvendos atje). Para kësaj: 2026-12-17 (SAM-003 DONE: skeleti mbi bërthamën e LG-së, porta jeshile, ADR-018 i pranuar,
+Last updated: 2026-12-18 (SAM-002 IN_PROGRESS: app-i i matjes, serveri i provës dhe udhëzuesi i seancës gati; pyetja 10, mbrojtësi i ekranit, u shtua; seanca në TV pret SAM-001). Para kësaj: 2026-12-17 (SAM-012: gjetje — raportimi i përditësimit nuk ka rrugë as te LG-ja; dy rrugë për vendim të pronarit). Para kësaj: 2026-12-17 (SAM-010 IN_PROGRESS: udhëzuesi i instalimit në TV si DRAFT, me tabelën e matjeve për rrymën dhe Developer Mode). Para kësaj: 2026-12-17 (SAM-009 IN_PROGRESS: outbox-et, gabimet dhe heartbeat-i i bërthamës provuar përmes ruajtjes Tizen, me rindezje dhe rikthim rrjeti; pa kod të ri). Para kësaj: 2026-12-17 (SAM-005 IN_PROGRESS: identiteti `samsung-<UUID>` dhe sekretet në dy kopje, skedar + `localStorage`; aktivizimi i vërtetë i LG-së kalon mbi adapterin Tizen; mbeten provat në TV). Para kësaj: 2026-12-17 (SAM-006 IN_PROGRESS: ruajtja Tizen e shkruar dhe e provuar me `tizen` të rremë, suita e konformitetit e LG-së kalon; mbeten 24 orët offline dhe raporti i pajisjes, që presin SAM-002; LG-040 te LG-ja). Para kësaj: 2026-12-17 (SAM-004 DONE: backend-i njeh `TIZEN_*` dhe `WGT`, TASK-903 te `digital-signage`; ADR-018 u zhvendos atje). Para kësaj: 2026-12-17 (SAM-003 DONE: skeleti mbi bërthamën e LG-së, porta jeshile, ADR-018 i pranuar,
 LG-038 dhe LG-039 te depoja e LG-së). Para kësaj: 2026-12-17 (SAM-001 IN_PROGRESS: «hello Tizen», udhëzuesi i certifikatës, instaluesi zyrtar
 i CLI-së i gjetur dhe i lexuar; instalimi pret lejen. `main` është dega default). Para kësaj: 2026-12-17
 (plani i parë: 14 task-e).
@@ -32,7 +32,7 @@ nuk varet nga dosja. ID-të janë `SAM-0xx`, të dallueshme nga `TASK-0xx` (`dig
 ## Phase Overview
 
 ```text
-P0 → IN_PROGRESS  Baza: mjetet, matjet, skeleti, backend-i  (2 done, 1 in progress, 1 TODO)
+P0 → IN_PROGRESS  Baza: mjetet, matjet, skeleti, backend-i  (2 done, 2 in progress)
 P1 → IN_PROGRESS  Protokolli: çiftimi, identiteti, sekretet  (1 in progress: kodi gati, pret TV-në)
 P2 → IN_PROGRESS  Përmbajtja: ruajtja lokale           (1 in progress: kodi gati, pret TV-në)
 P3 → TODO   Luajtja: zonat, dekoderat, AVPlay           (2 TODO)
@@ -44,7 +44,8 @@ P6 → TODO   Terreni: instalimi, 24/7, dyqani            (3 TODO)
 Skeleti ekziston (SAM-003): build, pin, porta dhe mjetet e paketimit. Ruajtja Tizen është shkruar
 (SAM-006), po ashtu identiteti dhe sekretet (SAM-005), të dyja të provuara me `tizen` të rremë.
 Backend-i i njeh të dy produktet Samsung (SAM-004 → TASK-903; mbetet deploy-i). Rruga kritike tani:
-**SAM-001 → SAM-002** (matjet vendosin offline apo jo), që nis me pronarin.
+**SAM-001 → SAM-002** (matjet vendosin offline apo jo), që nis me pronarin. Mjeti i matjes është gati
+(`docs/runbook-matjet-sam002.md`).
 
 ---
 
@@ -55,14 +56,14 @@ shitësi.
 
 **Deliverables:**
 - Tizen CLI + `sdb` + certifikata që TV-ja e pranon;
-- nëntë matje në TV-në e pronarit;
+- dhjetë matje në TV-në e pronarit;
 - një skelet mbi bërthamën e LG-së me portën jeshile;
 - backend-i që njeh `TIZEN_*`.
 
 **Tasks:** 4. SAM-001, SAM-002, SAM-003, SAM-004.
 **Depends on:** pronari (llogaria Samsung, TV në Developer Mode). ADR-018 u pranua më 2026-12-17.
 **Exit criterion:** një `.wgt` i ndërtuar këtu hapet në TV-në e pronarit, dhe
-`docs/reports/tizen-tv-measurements.md` u përgjigjet nëntë pyetjeve.
+`docs/reports/tizen-tv-measurements.md` u përgjigjet dhjetë pyetjeve.
 
 ### P1 — Protokolli · **IN_PROGRESS**
 
@@ -105,7 +106,7 @@ degraduar i deklaruar.
 | ID | Phase | Title | Status | Priority | Depends on |
 | --- | --- | --- | --- | --- | --- |
 | SAM-001 | P0 | Mjetet, llogaria Samsung dhe certifikatat | **IN_PROGRESS** 2026-12-17 («hello Tizen» + udhëzuesi gati; CLI-ja pret lejen; pronari: llogaria, Developer Mode, certifikata) | CRITICAL | — |
-| SAM-002 | P0 | Matjet në TV-në Samsung të pronarit (9 pyetje) | TODO | CRITICAL | SAM-001 |
+| SAM-002 | P0 | Matjet në TV-në Samsung të pronarit (10 pyetje) | **IN_PROGRESS** 2026-12-18 (app-i i matjes, serveri dhe udhëzuesi gati: 98 teste, 25 prova negative, një Chromium i vërtetë; 1 nga 6 kritere; seanca në TV pret SAM-001) | CRITICAL | SAM-001 |
 | SAM-003 | P0 | Skeleti dhe bërthama e përbashkët me LG-në | **DONE** 2026-12-17 (`completed/P0/`; paketimi i parë pret SAM-001) | HIGH | ADR-018, LG-038 ↗, LG-039 ↗ |
 | SAM-004 | P0 | Backend-i njeh Samsung-un: `TIZEN_*` dhe `WGT` | **DONE** 2026-12-17 (TASK-903 te `digital-signage`; `completed/P0/`; deploy-i para player-it të parë) | CRITICAL | ADR-018 ✓ |
 | SAM-005 | P1 | Çiftimi, identiteti dhe sekretet në Tizen | **IN_PROGRESS** 2026-12-17 (`samsung-<UUID>`, DUID-i pa u lexuar; sekretet në dy kopje ku asnjë vlerë e vjetër nuk fiton; aktivizimi, rindezja dhe 409-a provuar mbi `ActivationController` e vërtetë; 1 nga 4 kritere, 6 prova negative; të tjerat në TV) | HIGH | SAM-002, SAM-003, SAM-004 |
@@ -119,9 +120,9 @@ degraduar i deklaruar.
 | SAM-013 | P6 | Qëndrueshmëria 24/7 | TODO | HIGH | SAM-007, SAM-009, SAM-010/011 |
 | SAM-014 | P6 | Botimi te Samsung Seller Office | TODO (vendim i pronarit) | LOW | SAM-010, SAM-013 |
 
-**Totals:** 14 tasks · 2 DONE · 5 IN_PROGRESS · 6 TODO · 1 BLOCKED → **14,3 %**.
+**Totals:** 14 tasks · 2 DONE · 6 IN_PROGRESS · 5 TODO · 1 BLOCKED → **14,3 %**.
 
-Numëruar nga tabela më lart më 2026-12-17:
+Numëruar nga tabela më lart më 2026-12-18:
 
 ```bash
 awk -F'|' '/^\| SAM-/ {n++; if ($5 ~ /DONE/) d++} END {printf "%d/%d = %.1f%%\n", d, n, d/n*100}' tasks/MASTER_PLAN.md

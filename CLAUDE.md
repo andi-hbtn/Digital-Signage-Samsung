@@ -10,9 +10,10 @@ twice from one source, for two products:
 - commercial **Samsung Signage** displays, installed as a Custom App;
 - consumer **Samsung TV** sets, installed through Developer Mode.
 
-**State (2026-12-17):** the skeleton exists (SAM-003): build, pin, gate and packaging tools, and one
+**State (2026-12-18):** the skeleton exists (SAM-003): build, pin, gate and packaging tools, and one
 Tizen adapter. Its storage is written (SAM-006) and passes LG's conformance suite against a fake
-`tizen` (`tests/fake-tizen.ts`); so do identity and secrets (SAM-005). What the TV does is SAM-002's.
+`tizen` (`tests/fake-tizen.ts`); so do identity and secrets (SAM-005). What the TV does is SAM-002's:
+its measurement app is written (`measure/sam002/`, plain ES5), but no TV has run it yet.
 The technology choice and its sources are `docs/teknologjia-tizen.md`. The decision is ADR-018, **accepted** on
 2026-12-17, now at `../digital-signage/docs/adr/ADR-018-samsung-tizen-player.md`.
 `tasks/MASTER_PLAN.md` holds the live state; this paragraph does not.
@@ -61,6 +62,12 @@ npm run check:syntax      # LG's Chromium 53 gate + config.xml against package.j
 API_BASE_URL=https://… npm run package:tv   # tizen package -t wgt -s absignage, then verify the .wgt
 npm run sssp-config       # sssp_config.xml next to build/wgt-signage/ABSignage.wgt: <ver>, <size>, sha256
 npm run install:tv -- --target <ip>[:26101]  # sdb connect + tizen install + tizen run
+
+# The measurement apps (SAM-001 hello, SAM-002 sam002): their own packages, never the player's
+npm run measure:media     # test clips → build/measure-media/ (needs ffmpeg)
+npm run measure:server    # LAN test server on :8099; reports → build/measure-reports/
+npm run package:measure -- sam002 --server http://<laptop-ip>:8099   # or: -- hello
+npm run install:measure -- sam002 --target <ip>
 ```
 
 Imports from LG go through `@lg/*` only; tests may also use `@lg-tests/*`, for LG's conformance

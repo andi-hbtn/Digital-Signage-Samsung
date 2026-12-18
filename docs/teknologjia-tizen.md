@@ -153,6 +153,22 @@ Auto Source Switching = Off.
 - Dokumentet nuk thonë cili privilegj duhet, a mbijeton gjendja pas daljes dhe kthimit, dhe a e ndal vetë
   një `<video>`. Matet te SAM-002, pyetja 10.
 
+## Cilësimet e TV-së që vendosin nëse ekrani rri ndezur (hulumtuar më 2026-12-18)
+
+Këto i vë instaluesi; app-i nuk i prek dot.
+
+- **«Auto Power Off»** është i ndezur nga fabrika: TV-ja fiket pas 4 orësh pa prekur telekomandën, me një
+  numërim 300 sekondash në ekran **[zyrtar]**. Faqja thotë vetëm që koha zgjidhet; a ofron menyja «Off» te
+  çdo model mbetet `UNRESOLVED` (SAM-002, pyetja 8).
+- **«Autorun Last App»** e hap app-in e fundit kur ndizet TV-ja, por «may not be supported depending on the
+  app» **[zyrtar]**. Ku gjendet:
+
+| Viti i modelit | Menyja |
+| --- | --- |
+| 2017–2021 | Settings → General → Smart Features |
+| 2022–2024 | Settings → All Settings → General & Privacy → Start Screen Options |
+| 2025 e tutje | Settings → All Settings → Advanced Features → Start Screen Options |
+
 ## Çfarë mbetet `UNRESOLVED`, dhe ku matet
 
 Të gjitha te `tasks/P0/SAM-002.md`:
@@ -189,7 +205,9 @@ Zyrtare (Samsung Developers):
 
 Zyrtare (Samsung Support):
 [mbrojtësi i ekranit te OLED-et](https://www.samsung.com/ie/support/tv-audio-video/how-samsung-oled-tv-displays-are-protected-with-logo-detection-and-screen-saver) ·
-[«Auto Protection Time» te KU6470](https://www.samsung.com/in/support/tv-audio-video/how-to-prevent-screen-burn-in-series-6-4k-uhd-tv)
+[«Auto Protection Time» te KU6470](https://www.samsung.com/in/support/tv-audio-video/how-to-prevent-screen-burn-in-series-6-4k-uhd-tv) ·
+[«Auto Power Off»](https://www.samsung.com/uk/support/tv-audio-video/my-tv-switches-itself-off/) ·
+[«Autorun Last App» sipas vitit](https://www.samsung.com/au/support/tv-audio-video/use-autorun-start-screen-options-on-your-samsung-tv/)
 
 Të treta:
 [Custom App Deployment Guide, OH46DX Tizen 8.0](https://gist.github.com/aweussom/28c7e9f06fee0eb7db91476d800cbfa0) ·

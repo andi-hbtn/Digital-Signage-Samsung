@@ -10,6 +10,9 @@ Puna me dorë zgjat rreth gjysmë ore. Mbrojtësi i ekranit (§ 4) dhe dita e 7-
 
 - SAM-001 i mbyllur: «hello Tizen» hapet në TV (`docs/runbook-certifikata-developer-mode.md`).
 - Laptopi dhe TV-ja në të njëjtin rrjet.
+- Te cilësimet e TV-së, shëno çfarë vlerash ofron **«Auto Power Off»** (General → Eco Solution, ose Power
+  and Energy Saving), pastaj zgjidh **«Off»**. Nëse «Off» nuk është, zgjidh më të gjatën. Nga fabrika TV-ja
+  fiket pas 4 orësh pa telekomandë **[zyrtar]**, dhe prova e § 4 zgjat më shumë te një LCD.
 - `ffmpeg` në laptop, vetëm për krijimin e skedarëve të provës.
 
 ## 2. Nisja
@@ -46,7 +49,7 @@ Tastet: **OK** = suita e plotë përsëri, **Poshtë** = mbrojtësi i ekranit (�
 | # | Hapi | Pyetja | Çfarë shënon ti |
 | --- | --- | --- | --- |
 | 1 | Suita e plotë | 1–7, 9 | asgjë; raporti vjen vetë |
-| 2 | Ndiz «Autorun Last App» te cilësimet, nëse TV-ja e ka. Shkëput TV-në nga priza, prit 10 s, ndize. **Tri herë** | 8; mbijetesa e skedarëve (1, 2) | a u hap app-i **vetë**, çdo herë. Nëse jo, hape me dorë: mbijetesën e mat vetë |
+| 2 | Ndiz «Autorun Last App» (ku gjendet sipas vitit: `docs/teknologjia-tizen.md`). Shkëput TV-në nga priza, prit 10 s, ndize. **Tri herë** | 8; mbijetesa e skedarëve (1, 2) | a u hap app-i **vetë**, çdo herë. Nëse jo, hape me dorë: mbijetesën e mat vetë |
 | 3 | Çinstalo app-in nga TV-ja, pastaj `npm run install:measure …` përsëri | 7 | asgjë; ekrani tregon sa raporte kanë të njëjtin DUID |
 | 4 | Mbrojtësi i ekranit (§ 4) | 10 | kur doli, dhe nëse doli |
 | 5 | Fik Developer Mode, rindiz TV-në, hap app-in | 8 | a hapet |
@@ -68,7 +71,8 @@ Kjo është gjendja e një fushate me një imazh.
 1. Pasi ekrani thotë «Mbaroi», shtyp **Poshtë**. Shfaqet «KONTROLLI: mbrojtësi i NDEZUR nga …».
    Mos e prek telekomandën derisa të dalë, dhe shëno orën.
 2. Hiqe me shigjetën **Lart**, pastaj shtyp **Poshtë**. Shfaqet «PROVA: mbrojtësi i FIKUR nga …».
-   Prit dy herë më gjatë se te hapi 1.
+   Prit dy herë më gjatë se te hapi 1. Më mirë lëre gjatë natës: në mëngjes shihet edhe nëse TV-ja rri
+   ndezur me «Auto Power Off» të fikur (pyetja 8).
 
 | Kontrolli (ndezur) | Prova (fikur) | Përfundimi |
 | --- | --- | --- |
@@ -84,5 +88,5 @@ Nëse app-i merr ndonjë shenjë kur humbet ekranin, ajo shfaqet te terminali i 
 - Ndale serverin me Ctrl+C. `build/measure-reports/` nuk hyn në git; prej saj shkruhet
   `docs/reports/tizen-tv-measurements.md`, me modelin, vitin, Tizen-in dhe firmware-in.
 - DUID-i nuk del nga TV-ja: raporti mban vetëm gjatësinë, llojin e shenjave dhe një gjurmë.
-- Kthe «Auto Protection Time» siç ishte.
+- Kthe «Auto Protection Time» dhe «Auto Power Off» siç i gjete.
 - Çinstalo app-in pas ditës së 7-të. Deri atëherë mban rreth 220 MB skedarë prove në TV.

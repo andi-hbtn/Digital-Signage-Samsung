@@ -23,7 +23,8 @@ The technology choice and its sources are `docs/teknologjia-tizen.md`. The decis
 `../Digital-Signage-LG` checkout through path aliases and pinned by `core.lock`. This repository adds
 three things:
 - one Tizen adapter, `src/platform/tizen`, whose `kind` selects the capabilities;
-- `main.ts` (picks the adapter, calls LG's `startPlayer`) and one `config/config.xml` template;
+- `main.ts` (turns the TV's screen saver off, picks the adapter, calls LG's `startPlayer`) and one
+  `config/config.xml` template;
 - packaging, installation and measurement tools.
 
 **What it does not own, and must never copy:**

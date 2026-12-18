@@ -2,11 +2,18 @@
 
 The operational index: what is done, what is measured, what is blocked. Newest first.
 
+**SAM-015 IN_PROGRESS** (2026-12-18, dega `sam-015-mbrojtesi-ekranit`, mbi `sam-002-matesi`). Task i ri.
+- TV-ja Samsung e nxjerr vetë mbrojtësin e ekranit (te OLED-et pas 2 minutash me të njëjtën pamje), dhe
+  player-i nuk e fikte. Tani e fik te nisja dhe pas çdo kthimi: `src/platform/tizen/screen-saver.ts`, nga
+  `main.ts` para `startPlayer`.
+- 7 teste, 9 prova negative. **Mbetet:** vëzhgimi në TV, me kontrollin e SAM-002.
+- Cilësimet që i vë vetëm instaluesi u shtuan te `docs/runbook-instalimi-tv.md`: «Auto Power Off» e fik
+  TV-në pas 4 orësh nga fabrika.
+
 **SAM-002 IN_PROGRESS** (2026-12-18, dega `sam-002-matesi`). Mjeti është gati, seanca në TV jo.
 - `measure/sam002/` (paketa `ABSMatje02`): ES5 pa build, dhjetë pyetjet në ekran dhe në një raport JSON.
   `npm run measure:media`, `measure:server`, `package:measure`, `install:measure`.
-- Pyetja 10 e re: mbrojtësi i ekranit. Samsung-u kërkon që app-i ta fikë vetë; **player-i ende nuk e bën**
-  → SAM-015.
+- Pyetja 10 e re: mbrojtësi i ekranit. Samsung-u kërkon që app-i ta fikë vetë (SAM-015).
 - 98 teste për mjetin, 25 prova negative, suita e plotë në një Chromium të vërtetë.
 - **Mbetet:** SAM-001 (pronari), pastaj seanca sipas `docs/runbook-matjet-sam002.md`.
 

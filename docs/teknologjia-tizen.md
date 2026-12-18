@@ -155,7 +155,7 @@ Auto Source Switching = Off.
 
 ## Cilësimet e TV-së që vendosin nëse ekrani rri ndezur (hulumtuar më 2026-12-18)
 
-Këto i vë instaluesi; app-i nuk i prek dot.
+Këto i vë instaluesi. Nuk gjetëm API që t'i ndryshojë nga app-i.
 
 - **«Auto Power Off»** është i ndezur nga fabrika: TV-ja fiket pas 4 orësh pa prekur telekomandën, me një
   numërim 300 sekondash në ekran **[zyrtar]**. Faqja thotë vetëm që koha zgjidhet; a ofron menyja «Off» te

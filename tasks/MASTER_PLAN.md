@@ -3,7 +3,7 @@
 The roadmap for this repository. It must reflect **actual repository state**, not intent. If it
 disagrees with the filesystem, the filesystem is right and this file is stale.
 
-Last updated: 2026-12-18 (SAM-002 IN_PROGRESS: app-i i matjes, serveri i provës dhe udhëzuesi i seancës gati; pyetja 10, mbrojtësi i ekranit, u shtua; seanca në TV pret SAM-001). Para kësaj: 2026-12-17 (SAM-012: gjetje — raportimi i përditësimit nuk ka rrugë as te LG-ja; dy rrugë për vendim të pronarit). Para kësaj: 2026-12-17 (SAM-010 IN_PROGRESS: udhëzuesi i instalimit në TV si DRAFT, me tabelën e matjeve për rrymën dhe Developer Mode). Para kësaj: 2026-12-17 (SAM-009 IN_PROGRESS: outbox-et, gabimet dhe heartbeat-i i bërthamës provuar përmes ruajtjes Tizen, me rindezje dhe rikthim rrjeti; pa kod të ri). Para kësaj: 2026-12-17 (SAM-005 IN_PROGRESS: identiteti `samsung-<UUID>` dhe sekretet në dy kopje, skedar + `localStorage`; aktivizimi i vërtetë i LG-së kalon mbi adapterin Tizen; mbeten provat në TV). Para kësaj: 2026-12-17 (SAM-006 IN_PROGRESS: ruajtja Tizen e shkruar dhe e provuar me `tizen` të rremë, suita e konformitetit e LG-së kalon; mbeten 24 orët offline dhe raporti i pajisjes, që presin SAM-002; LG-040 te LG-ja). Para kësaj: 2026-12-17 (SAM-004 DONE: backend-i njeh `TIZEN_*` dhe `WGT`, TASK-903 te `digital-signage`; ADR-018 u zhvendos atje). Para kësaj: 2026-12-17 (SAM-003 DONE: skeleti mbi bërthamën e LG-së, porta jeshile, ADR-018 i pranuar,
+Last updated: 2026-12-18 (SAM-015 i ri, IN_PROGRESS: player-i e fik vetë mbrojtësin e ekranit; mbetet vëzhgimi në TV). Para kësaj: 2026-12-18 (SAM-002 IN_PROGRESS: app-i i matjes, serveri i provës dhe udhëzuesi i seancës gati; pyetja 10, mbrojtësi i ekranit, u shtua; seanca në TV pret SAM-001). Para kësaj: 2026-12-17 (SAM-012: gjetje — raportimi i përditësimit nuk ka rrugë as te LG-ja; dy rrugë për vendim të pronarit). Para kësaj: 2026-12-17 (SAM-010 IN_PROGRESS: udhëzuesi i instalimit në TV si DRAFT, me tabelën e matjeve për rrymën dhe Developer Mode). Para kësaj: 2026-12-17 (SAM-009 IN_PROGRESS: outbox-et, gabimet dhe heartbeat-i i bërthamës provuar përmes ruajtjes Tizen, me rindezje dhe rikthim rrjeti; pa kod të ri). Para kësaj: 2026-12-17 (SAM-005 IN_PROGRESS: identiteti `samsung-<UUID>` dhe sekretet në dy kopje, skedar + `localStorage`; aktivizimi i vërtetë i LG-së kalon mbi adapterin Tizen; mbeten provat në TV). Para kësaj: 2026-12-17 (SAM-006 IN_PROGRESS: ruajtja Tizen e shkruar dhe e provuar me `tizen` të rremë, suita e konformitetit e LG-së kalon; mbeten 24 orët offline dhe raporti i pajisjes, që presin SAM-002; LG-040 te LG-ja). Para kësaj: 2026-12-17 (SAM-004 DONE: backend-i njeh `TIZEN_*` dhe `WGT`, TASK-903 te `digital-signage`; ADR-018 u zhvendos atje). Para kësaj: 2026-12-17 (SAM-003 DONE: skeleti mbi bërthamën e LG-së, porta jeshile, ADR-018 i pranuar,
 LG-038 dhe LG-039 te depoja e LG-së). Para kësaj: 2026-12-17 (SAM-001 IN_PROGRESS: «hello Tizen», udhëzuesi i certifikatës, instaluesi zyrtar
 i CLI-së i gjetur dhe i lexuar; instalimi pret lejen. `main` është dega default). Para kësaj: 2026-12-17
 (plani i parë: 14 task-e).
@@ -35,7 +35,7 @@ nuk varet nga dosja. ID-të janë `SAM-0xx`, të dallueshme nga `TASK-0xx` (`dig
 P0 → IN_PROGRESS  Baza: mjetet, matjet, skeleti, backend-i  (2 done, 2 in progress)
 P1 → IN_PROGRESS  Protokolli: çiftimi, identiteti, sekretet  (1 in progress: kodi gati, pret TV-në)
 P2 → IN_PROGRESS  Përmbajtja: ruajtja lokale           (1 in progress: kodi gati, pret TV-në)
-P3 → TODO   Luajtja: zonat, dekoderat, AVPlay           (2 TODO)
+P3 → IN_PROGRESS  Luajtja: zonat, dekoderat, mbrojtësi i ekranit  (1 in progress: kodi gati, 2 TODO)
 P4 → IN_PROGRESS  Telemetria                           (1 in progress: provuar në kod, pret TV-në)
 P5 → IN_PROGRESS  Platformat: TV, panel                (1 in progress, 1 blocked)
 P6 → TODO   Terreni: instalimi, 24/7, dyqani            (3 TODO)
@@ -78,10 +78,10 @@ shitësi.
 **Exit criterion:** 24 orë pa rrjet, luajtja nuk ndalet. Ose, nëse TV-ja e refuzon ruajtjen, regjimi i
 degraduar i deklaruar.
 
-### P3 — Luajtja · **TODO**
+### P3 — Luajtja · **IN_PROGRESS**
 
 **Objective:** `FULL_SCREEN`, pastaj zonat, brenda buxhetit të matur të dekoderave.
-**Tasks:** 2. SAM-007, SAM-008 (i kushtëzuar).
+**Tasks:** 3. SAM-007, SAM-008 (i kushtëzuar), SAM-015.
 **Exit criterion:** 120 s matje me `DRITARE E ZEZË` = 0.
 
 ### P4 — Telemetria · **IN_PROGRESS**
@@ -119,8 +119,9 @@ degraduar i deklaruar.
 | SAM-012 | P6 | Instalimi në panel me `sssp_config.xml` dhe përditësimi vetë | TODO (gjetje 2026-12-17: raportimi i përditësimit s'ka rrugë as te LG-ja; kërkon vendim A/B te task-u) | HIGH | SAM-001, SAM-003, SAM-004 |
 | SAM-013 | P6 | Qëndrueshmëria 24/7 | TODO | HIGH | SAM-007, SAM-009, SAM-010/011 |
 | SAM-014 | P6 | Botimi te Samsung Seller Office | TODO (vendim i pronarit) | LOW | SAM-010, SAM-013 |
+| SAM-015 | P3 | Mbrojtësi i ekranit nuk guxon ta mbulojë përmbajtjen | **IN_PROGRESS** 2026-12-18 (fiket te nisja dhe pas çdo kthimi, për të dy produktet; 3 nga 4 kritere, 9 prova negative, `dist-tv` i provuar te Chromium-i; mbetet vëzhgimi në TV) | HIGH | SAM-002 |
 
-**Totals:** 14 tasks · 2 DONE · 6 IN_PROGRESS · 5 TODO · 1 BLOCKED → **14,3 %**.
+**Totals:** 15 tasks · 2 DONE · 7 IN_PROGRESS · 5 TODO · 1 BLOCKED → **13,3 %**.
 
 Numëruar nga tabela më lart më 2026-12-18:
 

@@ -6,8 +6,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { MEASURE_APPS } from '../tools/measure-apps.mjs';
 import { MEDIA, manifestEntry } from '../tools/measure-media.mjs';
 import { byteAt, createMeasureServer, patternChunk } from '../tools/measure-server.mjs';
-import { createFakeLocalStorage } from './fake-tizen.ts';
-import { createStepEnv, createTv, fakeAppCommon, htmlIds, loadMeasure, measureDir, tableXhr } from './measure-fakes.mjs';
+import { createFakeLocalStorage, fakeAppCommon } from './fake-tizen.ts';
+import { createStepEnv, createTv, htmlIds, loadMeasure, measureDir, tableXhr } from './measure-fakes.mjs';
 
 const MB = 1048576;
 const M = loadMeasure();

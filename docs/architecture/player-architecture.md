@@ -25,7 +25,7 @@ Digital-Signage-Samsung/          (this repository)
 ├─ config/config.xml              one template for both products; the build stamps `version`
 ├─ index.html                     #app + $WEBAPIS/webapis/webapis.js (defer)
 ├─ src/
-│  ├─ main.ts                     picks the adapter by track, calls startPlayer
+│  ├─ main.ts                     screen saver off, then the adapter by track, then startPlayer
 │  └─ platform/tizen/             one adapter; `kind` selects the capabilities
 ├─ tools/                         build · check-core · check-syntax · package (.wgt) · sssp-config · install
 │                                 measure-server · measure-media · package-measure (SAM-002)
@@ -75,6 +75,7 @@ the Tizen adapter has no reason to lower it.
 | Auto-launch | the panel launches the Custom App | none known; "Autorun Last App" `UNRESOLVED` |
 | Self-update | the panel re-fetches when `sssp_config.xml` `<ver>` rises | none |
 | Power / reboot | Samsung Product API, partner certificate, later phase | none |
+| Screen saver | `webapis.appcommon.setScreenSaver(OFF)` at launch and on every return to view (`screen-saver.ts`, SAM-015). Called from `main.ts`, not a `Platform` member: the core never has a reason to call it. Its effect on a TV is `UNRESOLVED` (SAM-002, question 10) | the same |
 
 `capabilities.localMedia` stays the single flag the core branches on. Today the adapter declares
 `true` for the panel and `false` for the TV. With `false`, `download` and `mediaSrc` reject with
@@ -159,5 +160,6 @@ npm run install:tv -- --target <ip>[:26101]        # sdb connect + tizen install
 | Proof-of-play, errors, heartbeat | ✓ | ✓ | ✓ | ✓ shared core | ✓ shared core |
 | Self-update | ✓ | ✓ IPK | ✗ | ✓ `sssp_config` `<ver>` | ✗ |
 | Auto-start after power cut | ✓ | ✓ | ✗ | ✓ Custom App | `UNRESOLVED` |
+| Screen saver kept off | ✓ by the app | TV setting | TV setting, no API | ✓ by the app (effect `UNRESOLVED`) | ✓ by the app (effect `UNRESOLVED`) |
 | Credential sealed by hardware | ✓ | ✗ | ✗ | ✗ (Key Manager `UNRESOLVED`) | ✗ |
 | ABSignage watermark | ✓ | ✓ | ✓ | ✓ shared UI | ✓ shared UI |

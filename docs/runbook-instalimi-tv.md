@@ -24,6 +24,19 @@ Rruga këtu është **TV-ja e zakonshme, me Developer Mode**. Paneli komercial (
 TV-ja dhe laptopi duhet të jenë në të njëjtin rrjet, dhe IP-ja e laptopit duhet të jetë ajo e futur te
 Developer Mode.
 
+### Cilësimet e TV-së
+
+Ku gjenden sipas vitit të modelit: `docs/teknologjia-tizen.md`, «Cilësimet e TV-së».
+
+| Cilësimi | Vendose | Pse |
+| --- | --- | --- |
+| **Auto Power Off** | **Off**. Nëse «Off» mungon, vlera më e gjatë | nga fabrika TV-ja fiket pas 4 orësh pa telekomandë **[zyrtar]**, dhe nuk gjetëm API që player-i ta ndalë |
+| **Autorun Last App** | **On** | e hap app-in e fundit kur ndizet TV-ja. A vlen për player-in: `UNRESOLVED` |
+| **Auto Protection Time** (mbrojtësi i ekranit) | mos e prek | player-i e fik vetë mbrojtësin (SAM-015). Nëse del prapë, te një LCD vendose «Off» |
+
+**Te një OLED**, shmang fushatat me një imazh të vetëm për orë të tëra. Mbrojtësi ekziston për ta ruajtur
+panelin, dhe player-i e mban të fikur.
+
 ## 2. Ndërto, paketo, instalo
 
 ```bash
@@ -53,7 +66,8 @@ Shëno orën e nisjes së hapit 2 dhe orën kur ekrani luan: kjo është «sa zg
 | 4 | Mbyll app-in dhe hape nga lista e app-eve | luan pa kod të ri | |
 | 5 | Shkëput rrjetin 2 minuta | TV-ja deklaron `localMedia: false` derisa SAM-002 ta provojë: ekran i qetë me arsyen, si LG TV. Nëse SAM-002 e kthen `localMedia` në `true`, **luajtja vazhdon** | |
 | 6 | Fik nga rryma dhe ndize, **tri herë** | `UNRESOLVED`: a niset app-i vetë. Shëno çfarë ndodh çdo herë | |
-| 7 | Ditën e 7-të | `UNRESOLVED`: a është app-i ende i instaluar. Te LG-ja, Developer Mode skadon pas 1000 orësh dhe fshin app-in; për Samsung-un nuk dihet | |
+| 7 | Lëre natën një fushatë me një imazh, pa prekur telekomandën | TV-ja rri ndezur dhe imazhi duket: as «Auto Power Off», as mbrojtësi i ekranit | |
+| 8 | Ditën e 7-të | `UNRESOLVED`: a është app-i ende i instaluar. Te LG-ja, Developer Mode skadon pas 1000 orësh dhe fshin app-in; për Samsung-un nuk dihet | |
 
 Hapi 6 është ai që vendos premtimin ndaj klientit. Nëse app-i nuk niset vetë, kjo shkruhet te raporti
 dhe te ky udhëzues si hap manual pas çdo ndërprerjeje rryme. Nuk fshihet.
@@ -72,11 +86,13 @@ Ekranet e player-it janë ato të bërthamës së përbashkët, ndaj kuptimi i t
 `../Digital-Signage-LG/docs/runbook-instalimi.md`, § 7: «Serveri e refuzoi regjistrimin», «Pezulluar»,
 «Kërkohet çiftim i ri», «Duhet përditësim».
 
-Dy shkaqe janë të veçanta për Samsung-un:
+Këto janë të veçanta për Samsung-un:
 
 | Simptoma | Shkaku i mundshëm | Çfarë bën |
 | --- | --- | --- |
 | Serveri e refuzon regjistrimin menjëherë | serveri nuk ka TASK-903 (nuk e njeh `TIZEN_TV`) | deploy-o serverin |
+| TV-ja fiket pas 4 orësh | «Auto Power Off» ndezur, si nga fabrika | § 1, «Cilësimet e TV-së» |
+| Një pamje tjetër e mbulon përmbajtjen kur askush nuk prek telekomandën | mbrojtësi i ekranit: thirrja u refuzua ose nuk mjafton te ky model | shëno modelin dhe kohën te raporti; te një LCD vendos «Auto Protection Time» te «Off» |
 | Kodi i çiftimit del pas çdo nisjeje | `wgt-private` dhe `localStorage` nuk mbajnë të dhëna në këtë TV | shëno modelin dhe firmware-in te raporti; kjo është pyetja 1 e SAM-002 |
 
 ## 6. Çfarë nuk është verifikuar

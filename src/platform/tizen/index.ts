@@ -1,6 +1,7 @@
 import { createXhrTransport } from '@lg/platform/http/xhr.js';
 import { UnsupportedByPlatformError } from '@lg/platform/not-implemented.js';
 import type { Platform, PlatformCapabilities, PlatformStorage } from '@lg/platform/types.js';
+import { globalTizen, globalWebapis } from './globals.js';
 import { MirroredValues, type PersistentKeys, createTizenSecrets, forgetTizenDeviceId, tizenIdentity } from './identity.js';
 import { TizenStorage } from './storage.js';
 import type { TizenApi, WebapisApi } from './tizen-api.js';
@@ -54,17 +55,6 @@ function unavailableStorage(): PlatformStorage {
     freeSpaceBytes: no,
     mediaSrc: no,
   };
-}
-
-declare const tizen: TizenApi | undefined;
-declare const webapis: WebapisApi | undefined;
-
-function globalTizen(): TizenApi | undefined {
-  return typeof tizen === 'undefined' ? undefined : tizen;
-}
-
-function globalWebapis(): WebapisApi | undefined {
-  return typeof webapis === 'undefined' ? undefined : webapis;
 }
 
 function globalLocalStorage(): PersistentKeys | undefined {

@@ -17,7 +17,7 @@ npm run gate                  # check:core → lint → typecheck → test → d
 | **Vendimi (pranuar 2026-12-17)** | `../digital-signage/docs/adr/ADR-018-samsung-tizen-player.md` |
 | Arkitektura e player-it | `docs/architecture/player-architecture.md` |
 | Udhëzuesit për TV-në: certifikata, matjet, instalimi | `docs/runbook-*.md` |
-| Rrugëtimi dhe 14 task-et | `tasks/MASTER_PLAN.md`, `tasks/P0/` … `tasks/P6/` |
+| Rrugëtimi dhe 15 task-et | `tasks/MASTER_PLAN.md`, `tasks/P0/` … `tasks/P6/` |
 | Gjendja, rregullat, cikli | `.claude/project-context.md`, `.claude/rules.md`, `.claude/workflow.md` |
 | Kontratat që flet | `../digital-signage/docs/contracts/`: lexohen atje, nuk kopjohen |
 | Bërthama që përdor | `../Digital-Signage-LG/src/`: e ndarë, jo e kopjuar |

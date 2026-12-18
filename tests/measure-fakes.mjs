@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { createContext, runInContext } from 'node:vm';
-import { createFakeLocalStorage, createFakeTizen } from './fake-tizen.ts';
+import { createFakeLocalStorage, createFakeTizen, fakeAppCommon } from './fake-tizen.ts';
 
 /**
  * Bota e rreme ku ekzekutohet `measure/sam002/measure.js` në Node: ora, DOM-i, XHR-ja mbi `fetch`-un e
@@ -109,20 +109,6 @@ export function createStepEnv({ download, store = createFakeLocalStorage(), conf
     },
   };
   return { env, fake, clock, store, answers };
-}
-
-/** `webapis.appcommon`, me vlerat e enum-it nga referenca e Samsung-ut. `'gabim'`: thirrja refuzohet. */
-export function fakeAppCommon(calls, later, behaviour = 'ok') {
-  return {
-    AppCommonScreenSaverState: { SCREEN_SAVER_OFF: 0, SCREEN_SAVER_ON: 1 },
-    setScreenSaver(state, ok, fail) {
-      calls.push(state);
-      later(() => {
-        if (behaviour === 'gabim') fail({ name: 'SecurityError', message: 'denied' });
-        else ok('ok');
-      });
-    },
-  };
 }
 
 /** Një XHR që u përgjigjet rrugëve nga një tabelë, dhe regjistron çfarë u dërgua. */

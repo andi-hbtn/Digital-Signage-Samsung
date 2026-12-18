@@ -138,6 +138,20 @@ export interface WebapisProductInfo {
   getDuid?(): string;
 }
 
+/** Vlerat e `webapis.appcommon.AppCommonScreenSaverState` (0 dhe 1 te referenca). */
+export interface WebapisScreenSaverStates {
+  SCREEN_SAVER_OFF: number;
+  SCREEN_SAVER_ON: number;
+}
+
+/** `webapis.appcommon` — për TV dhe B2B. Referenca nuk thotë cili privilegj duhet (SAM-002, pyetja 10). */
+export interface WebapisAppCommon {
+  AppCommonScreenSaverState: WebapisScreenSaverStates;
+  /** Mund të hedhë `TypeMismatchError` menjëherë. Asnjë funksion nuk e lexon gjendjen e vendosur. */
+  setScreenSaver(state: number, onsuccess?: () => void, onerror?: TizenErrorCallback): void;
+}
+
 export interface WebapisApi {
   productinfo?: WebapisProductInfo;
+  appcommon?: WebapisAppCommon;
 }

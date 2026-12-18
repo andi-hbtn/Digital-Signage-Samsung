@@ -8,6 +8,7 @@ import type {
   TizenNetworkType,
   TizenOpenMode,
   TizenStorageUnit,
+  WebapisAppCommon,
 } from '../src/platform/tizen/tizen-api.js';
 
 /**
@@ -322,4 +323,26 @@ export function createFakeLocalStorage(): FakeLocalStorage {
     },
   };
   return fake;
+}
+
+/**
+ * `webapis.appcommon`, me vlerat e enum-it nga referenca e Samsung-ut. `'gabim'`: TV-ja e refuzon
+ * thirrjen. E përdorin edhe matësi i SAM-002 edhe player-i, që të dy të provohen kundrejt të njëjtit
+ * lexim të API-së.
+ */
+export function fakeAppCommon(
+  calls: number[],
+  later: (fn: () => void) => void = (fn) => fn(),
+  behaviour: 'ok' | 'gabim' = 'ok',
+): WebapisAppCommon {
+  return {
+    AppCommonScreenSaverState: { SCREEN_SAVER_OFF: 0, SCREEN_SAVER_ON: 1 },
+    setScreenSaver(state, ok, fail) {
+      calls.push(state);
+      later(() => {
+        if (behaviour === 'gabim') fail?.({ name: 'SecurityError', message: 'denied' });
+        else ok?.();
+      });
+    },
+  };
 }

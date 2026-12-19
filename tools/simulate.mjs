@@ -20,7 +20,7 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { build } from 'vite';
 import { findChrome, openPage } from './simulate/browser.mjs';
-import { comparePlays, fromFirstPaint, zoneReport } from './simulate/report.mjs';
+import { comparePlays, fromFirstPaint, showsOf, zoneReport } from './simulate/report.mjs';
 import { manifestOf, startDevice, startPlatform } from './simulate/world.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -336,6 +336,40 @@ async function homeAndBack(name) {
   }
 }
 
+/**
+ * Ora kthehet tri ditë prapa ndërsa luan, si kur një TV me datë të gabuar merr orën e saktë. Asnjë imazh nuk guxon të
+ * rrijë më gjatë se koha e vet, dhe asnjë luajtje të raportohet më e gjatë se artikulli (LG-041).
+ */
+async function clockCorrected(name) {
+  const tv = await createTv(name, 'signage', ZONES);
+  const { seen, skewClock } = tv.platform;
+  try {
+    skewClock(3 * 24 * 3_600_000);
+    await tv.powerOn();
+    await tv.until('luajtja e parë', tv.playing, 40_000);
+    const before = seen.heartbeats;
+    skewClock(0);
+    await tv.until('korrigjimi i orës', () => seen.heartbeats > before, 75_000);
+    tv.samples().length = 0;
+    await tv.watch(20_000);
+    const longestImageMs = Math.max(...[1, 2].flatMap((zone) => showsOf(tv.samples(), zone)).map((show) => show.to - show.from));
+    const longestPlay = Math.max(...tv.plays().map((play) => play.durationSeconds));
+    const report = playbackProblems(tv);
+    return {
+      longestImageMs,
+      longestPlay,
+      ...report,
+      problems: [
+        ...problem(longestImageMs > 9_000, `një imazh 5–7 s qëndroi ${longestImageMs} ms në ekran`),
+        ...problem(longestPlay > 9, `një artikull 5–8 s u raportua me ${longestPlay} s`),
+        ...report.problems,
+      ],
+    };
+  } finally {
+    await tv.close();
+  }
+}
+
 const SCENARIOS = {
   'ekran-i-plote': playback('signage', FULL),
   zona: playback('signage', ZONES),
@@ -345,6 +379,7 @@ const SCENARIOS = {
   'pa-rrjet': offline,
   rryma: powerCuts,
   kthimi: homeAndBack,
+  ora: clockCorrected,
 };
 
 const { values, positionals } = parseArgs({

@@ -166,11 +166,19 @@ function paintsBackground(element: Element): boolean {
   return style.backgroundImage !== 'none' || !/^(transparent|rgba\(\d+, \d+, \d+, 0\))$/.test(style.backgroundColor);
 }
 
+/**
+ * Videot që kanë vizatuar një kuadër të burimit të tyre. Në kthesën e një `loop`-i `readyState` bie për 7–16 ms, por
+ * ekrani mban kuadrin e fundit: 139 kapje në 38 kthesa, asnjë e errët (2026-12-19). Një burim i ri nis nga e para.
+ */
+const painted = new WeakSet<EventTarget>();
+document.addEventListener('emptied', ({ target }) => void (target && painted.delete(target)), true);
+
 function seenAt(x: number, y: number): Seen {
   for (const element of document.elementsFromPoint(x, y)) {
     if (element instanceof HTMLVideoElement) {
-      const seen = { src: element.currentSrc || element.src, time: element.currentTime, paused: element.paused };
-      return { paints: element.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA ? 'video' : 'black', ...seen };
+      if (element.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) painted.add(element);
+      const shows = element.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA || (element.seeking && painted.has(element));
+      return { paints: shows ? 'video' : 'black', src: element.currentSrc || element.src, time: element.currentTime, paused: element.paused };
     }
     if (element instanceof HTMLImageElement) {
       // Një imazh pa piksela nuk fsheh asgjë: shihet ajo që është poshtë tij.

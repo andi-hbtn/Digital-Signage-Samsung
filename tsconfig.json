@@ -26,5 +26,5 @@
       "@lg-tests/*": ["../Digital-Signage-LG/tests/*"]
     }
   },
-  "include": ["src", "tests", "vite.config.ts", "vitest.config.ts"]
+  "include": ["src", "tests", "tools/simulate/page.ts", "vite.config.ts", "vitest.config.ts"]
 }

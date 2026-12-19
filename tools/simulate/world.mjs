@@ -164,6 +164,7 @@ export async function startPlatform(library, content) {
   const seen = { enrollments: [], plays: [], errors: [], heartbeats: 0, rejectedPlays: 0 };
   const known = new Set();
   let downloadBytesPerSecond = Infinity;
+  let skewMs = 0;
 
   const server = createServer(async (request, response) => {
     const url = new URL(request.url, 'http://platforma');
@@ -191,7 +192,7 @@ export async function startPlatform(library, content) {
       return reply(response, 201, { accessToken: 'sesion', tokenType: 'Bearer', expiresIn: 3600, device: { id: device.id, deviceId: device.deviceId, name: 'Simulator' } });
     }
     if (request.headers.authorization !== 'Bearer sesion') return reply(response, 401, {});
-    const serverTime = new Date().toISOString();
+    const serverTime = new Date(Date.now() + skewMs).toISOString();
     if (path === '/player/heartbeat') {
       seen.heartbeats += 1;
       return reply(response, 201, { status: 'ok', serverTime, nextHeartbeatIn: 60 });
@@ -249,6 +250,8 @@ export async function startPlatform(library, content) {
     publish: (directory) => (published = directory),
     locate,
     slowDownloads: (bytesPerSecond) => (downloadBytesPerSecond = bytesPerSecond),
+    /** Sa përpara reales është ora që jep serveri; për TV-në, kjo është njësoj si një orë e gabuar. */
+    skewClock: (ms) => (skewMs = ms),
     networkDown: stop,
     networkUp: () => listen(server, port),
     close: stop,

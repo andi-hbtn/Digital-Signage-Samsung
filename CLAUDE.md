@@ -61,7 +61,7 @@ npm run build:signage     # → dist-signage/ (player.js, index.html, config.xml
 npm run build:tv          # → dist-tv/
 npm run check:syntax      # LG's Chromium 53 gate + config.xml + every file the player asks for is packaged
 npm run simulate          # the built player in real Chromium over a disk-backed fake Tizen: zones, offline,
-                          # power cuts, Home. ~2 min, needs ffmpeg + Chromium; not in the gate, proves no TV
+                          # power cuts, Home, a corrected clock. ~2 min, needs ffmpeg + Chromium; not in the gate, proves no TV
 API_BASE_URL=https://… npm run package:tv   # tizen package -t wgt -s absignage, then verify the .wgt
 npm run sssp-config       # sssp_config.xml next to build/wgt-signage/ABSignage.wgt: <ver>, <size>, sha256
 npm run install:tv -- --target <ip>[:26101]  # sdb connect + tizen install + tizen run

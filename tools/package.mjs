@@ -15,7 +15,7 @@ import { cpSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSy
 import { join, resolve } from 'node:path';
 import { loadLgFloor } from './lg-floor.mjs';
 import { run, tizenCli } from './tizen-cli.mjs';
-import { WIDGET_NAME, checkConfigXml, readZip } from './wgt-checks.mjs';
+import { WIDGET_NAME, checkBundledAssets, checkConfigXml, readZip } from './wgt-checks.mjs';
 
 const track = process.argv[2];
 if (track !== 'signage' && track !== 'tv') {
@@ -79,6 +79,12 @@ if (!zip.ok) {
   for (const name of scripts) {
     failures += checkJsAtFloor(text(name), `WGT:${name}`);
     failures += checkApiBaseUrl(text(name), `WGT:${name}`);
+  }
+  const names = [...zip.entries.keys()];
+  const texts = names.filter((name) => /\.(html|js)$/.test(name)).map((name) => [name, text(name)]);
+  for (const problem of checkBundledAssets(names, Object.fromEntries(texts))) {
+    console.error(`✗ WGT: ${problem}`);
+    failures += 1;
   }
 }
 

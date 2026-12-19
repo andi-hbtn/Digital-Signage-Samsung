@@ -11,6 +11,8 @@ import { defineConfig, type Plugin } from 'vite';
  * provuar (`core.lock`).
  */
 const LG_SRC = fileURLToPath(new URL('../Digital-Signage-LG/src', import.meta.url));
+/** Asetet që UI-ja e përbashkët kërkon me emër: vula e markës. Pa to, në ekran del ikona e imazhit të prishur. */
+const LG_PUBLIC = fileURLToPath(new URL('../Digital-Signage-LG/public', import.meta.url));
 
 const packageVersion = (
   JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as { version: string }
@@ -62,6 +64,7 @@ function tizenConfigXml(): Plugin {
 
 export default defineConfig({
   base: './',
+  publicDir: LG_PUBLIC,
   plugins: [classicScriptTag(), tizenConfigXml()],
   resolve: { alias: { '@lg': LG_SRC } },
   define: {

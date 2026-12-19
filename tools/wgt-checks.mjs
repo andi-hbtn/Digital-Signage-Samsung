@@ -114,6 +114,24 @@ export function checkConfigXml(xml, { expectedVersion, identity = PLAYER_IDENTIT
   return problems;
 }
 
+/**
+ * Çdo skedar që player-i kërkon me shteg relativ duhet të jetë në paketë.
+ *
+ * Bërthama e LG-së kërkon asete që rrinë jashtë `src/` (`public/`). Një që mungon nuk e rrëzon build-in:
+ * del si ikonë imazhi të prishur në ekranin e klientit (SAM-020, vula e markës).
+ *
+ * `names`: emrat te paketa. `texts`: `{ emri: përmbajtja }` e skedarëve `.html` dhe `.js`.
+ */
+export function checkBundledAssets(names, texts) {
+  const present = new Set(names);
+  return Object.entries(texts).flatMap(([file, text]) => {
+    const asked = [...text.matchAll(/["'`(]\.\/([\w./-]+\.\w+)["'`)]/g)].map((match) => match[1]);
+    return [...new Set(asked)]
+      .filter((name) => !present.has(name))
+      .map((name) => `${file} kërkon «./${name}», që nuk është në paketë`);
+  });
+}
+
 /** `sssp_config.xml` për instalimin si Custom App në panel (SAM-012). */
 export function ssspConfigXml({ ver, size, widgetname }) {
   if (!Number.isInteger(ver) || ver <= 0) throw new Error(`<ver> duhet numër i plotë pozitiv, jo ${ver}`);

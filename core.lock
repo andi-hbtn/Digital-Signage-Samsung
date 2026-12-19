@@ -10,6 +10,7 @@
     "src/platform/web",
     "src/platform/not-implemented.ts",
     "src/platform/safe-path.ts",
+    "public",
     "tools/floor-checks.mjs",
     "tools/forbidden-apis.mjs",
     "tests/platform-conformance.ts",

@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
+  checkBundledAssets,
   checkConfigXml,
   checkSsspConfig,
   checkTizenVersion,
@@ -42,6 +43,27 @@ describe('config.xml', () => {
     expect(checkTizenVersion('1.2.3')).toEqual([]);
     expect(checkTizenVersion('256.0.0').join()).toMatch(/major 256/);
     expect(checkTizenVersion('1.2').join()).toMatch(/x\.y\.z/);
+  });
+});
+
+describe('skedarët që player-i kërkon (SAM-020)', () => {
+  const html = '<script src="$WEBAPIS/webapis/webapis.js" defer></script><script src="./player.js" defer></script>';
+  const js = 'var e=document.createElement("img");e.src="./player-watermark.png";var f="https://x/y.png",g="../z.png"';
+  const all = ['index.html', 'player.js', 'player-watermark.png'];
+
+  it('një paketë e plotë kalon; `$WEBAPIS` e jep TV-ja dhe nuk kërkohet', () => {
+    expect(checkBundledAssets(all, { 'index.html': html, 'player.js': js })).toEqual([]);
+  });
+
+  it('vula e markës që mungon kapet me emrin e saj dhe me skedarin që e kërkon', () => {
+    const problems = checkBundledAssets(['index.html', 'player.js'], { 'index.html': html, 'player.js': js });
+    expect(problems).toEqual(['player.js kërkon «./player-watermark.png», që nuk është në paketë']);
+  });
+
+  it('kap edhe skriptin që mungon te index.html, dhe një font te CSS-ja e bundle-it', () => {
+    expect(checkBundledAssets(['index.html'], { 'index.html': html }).join()).toMatch(/index\.html kërkon «\.\/player\.js»/);
+    const css = "var c='@font-face{src:url(./brand.woff2)}'";
+    expect(checkBundledAssets(all, { 'player.js': css }).join()).toMatch(/brand\.woff2/);
   });
 });
 

@@ -1,15 +1,16 @@
 #!/usr/bin/env node
 /**
- * Porta mbi **build-in**: motori (me kontrollet e LG-së) dhe `config.xml` (me tonat).
+ * Porta mbi **build-in**: motori (me kontrollet e LG-së), `config.xml` dhe skedarët që player-i kërkon
+ * (me tonat).
  *
  * Dyshemeja e motorit që kontrollohet është **Chromium 53**, e LG-së, ndonëse dyshemeja e Samsung-ut
  * është M63 (Tizen 5.0). Arsyeja: bërthama është e njëjta dhe e mban tashmë kufirin më të ulët te LG-ja;
  * adapteri Tizen që i shtohet këtu nuk ka pse ta ulë. Një kufi, një vend (`floor-checks.mjs` i LG-së).
  */
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, sep } from 'node:path';
 import { loadLgFloor } from './lg-floor.mjs';
-import { checkConfigXml } from './wgt-checks.mjs';
+import { checkBundledAssets, checkConfigXml } from './wgt-checks.mjs';
 
 const { checkEntryHtml, checkJsAtFloor } = await loadLgFloor();
 const expected = process.env.APP_VERSION ?? JSON.parse(readFileSync('package.json', 'utf8')).version;
@@ -46,10 +47,17 @@ for (const dir of dirs) {
     failures += 1;
   }
   for (const name of scripts) failures += checkJsAtFloor(readFileSync(join(dir, name), 'utf8'), join(dir, name));
+
+  const names = readdirSync(dir, { recursive: true }).map((name) => name.split(sep).join('/'));
+  const texts = names.filter((name) => /\.(html|js)$/.test(name)).map((name) => [name, readFileSync(join(dir, name), 'utf8')]);
+  const missing = checkBundledAssets(names, Object.fromEntries(texts));
+  for (const problem of missing) console.error(`✗ ${dir}: ${problem}`);
+  if (missing.length === 0) console.log(`✓ ${dir} — çdo skedar që player-i kërkon është në paketë`);
+  failures += missing.length;
 }
 
 if (failures > 0) {
-  console.error(`\n${failures} gjetje. Paketa do dështonte në TV — sintaksë, API ose config.xml.`);
+  console.error(`\n${failures} gjetje. Paketa do dështonte në TV — sintaksë, API, config.xml ose skedar që mungon.`);
   process.exit(1);
 }
-console.log('\nPorta e build-it (Chromium 53 + config.xml): kaluar.');
+console.log('\nPorta e build-it (Chromium 53, config.xml, skedarët): kaluar.');

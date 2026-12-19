@@ -2,6 +2,13 @@
 
 The operational index: what is done, what is measured, what is blocked. Newest first.
 
+**Pin-i te `2b46a92` i LG-së; pesë prova të reja te simulatori** (2026-12-19, dega `sam-016-puna-pa-tv`).
+- Simulatori ka 14 prova. Platforma e tij i kontrollon luajtjet si serveri i vërtetë dhe bie kur refuzohet një luajtje.
+- Pesë të rejat (`orari`, `sesioni`, `pezullimi`, `leja`, `motor-i-vjeter`) dështojnë me bërthamën e vjetër dhe kalojnë me
+  LG-044 … LG-048. Hollësitë: SAM-007.
+- `motor-i-vjeter` heq nga faqja çdo funksion dhe stil më të ri se Chromium 53. Nuk është Tizen 5.0 i vërtetë.
+- `TASK-904` te serveri (leja çdo ditë) duhet të jetë në prodhim para player-it të parë, bashkë me `TASK-903`.
+
 **Pin-i te `b03fcf7` i LG-së; rruga e partnerit dhe udhëzuesi i panelit** (2026-12-19, dega `sam-016-puna-pa-tv`).
 - LG-041 (orë monotonike) dhe LG-042 (karantinë me kufi) mbyllin të dyja gjetjet e bërthamës të bëra këtu. Prova e re
   `npm run simulate -- ora` bie me bërthamën e vjetër.

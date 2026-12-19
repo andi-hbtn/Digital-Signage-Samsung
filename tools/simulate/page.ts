@@ -16,6 +16,7 @@ interface SimulatorConfig {
   /** Dosja e vërtetë që mban `wgt-private`. */
   root: string;
   zones: number;
+  oldEngine: boolean;
 }
 declare const __SIMULATOR__: SimulatorConfig;
 
@@ -36,6 +37,32 @@ export interface Sample {
 }
 
 const config = __SIMULATOR__;
+
+/**
+ * Chromium 53 (webOS 4.0/4.1; Tizen-i më i vjetër i mbështetur ka 63): funksionet që erdhën më vonë hiqen, dhe stilet
+ * që ai i injoron hiqen nga teksti i tyre. Sintaksën e kontrollon `check:syntax`; kjo provon se player-i **punon**.
+ */
+function pretendOldEngine(): void {
+  const later: Array<[object, string[]]> = [
+    [Object, ['entries', 'values', 'fromEntries', 'getOwnPropertyDescriptors', 'hasOwn', 'groupBy']],
+    [Array.prototype, ['flat', 'flatMap', 'at', 'findLast', 'findLastIndex', 'toSorted', 'toReversed', 'toSpliced', 'with', 'values']],
+    [String.prototype, ['padStart', 'padEnd', 'trimStart', 'trimEnd', 'replaceAll', 'matchAll', 'at']],
+    [Promise, ['allSettled', 'any', 'withResolvers', 'try']],
+    [Promise.prototype, ['finally']],
+    [Element.prototype, ['append', 'prepend', 'before', 'after', 'replaceWith', 'replaceChildren', 'toggleAttribute']],
+    [Intl.DateTimeFormat.prototype, ['formatToParts', 'formatRange']],
+    [window, ['structuredClone', 'queueMicrotask', 'AbortController', 'ResizeObserver', 'globalThis', 'TransformStream']],
+    [Crypto.prototype, ['randomUUID']],
+  ];
+  for (const [owner, names] of later) for (const name of names) Reflect.deleteProperty(owner, name);
+
+  const unknownStyles = /(^|[;"'\s])(?:inset|gap|row-gap|aspect-ratio|place-items|place-content)\s*:[^;"']*;?|(^|[;"'\s])[\w-]+\s*:\s*(?:min|max|clamp)\([^;"']*;?/g;
+  const forget = (text: string): string => text.replace(unknownStyles, '$1$2');
+  for (const [owner, name] of [[CSSStyleDeclaration.prototype, 'cssText'], [Element.prototype, 'innerHTML']] as const) {
+    const own = Object.getOwnPropertyDescriptor(owner, name);
+    Object.defineProperty(owner, name, { ...own, set(value: string) { own?.set?.call(this, forget(value)); } });
+  }
+}
 
 /** Thirrje sinkrone, si vetë API-ja e skedarëve e Tizen-it. */
 function call(method: string, route: string, body?: Uint8Array<ArrayBuffer>): string {
@@ -151,6 +178,7 @@ api.download = {
 
 const screenSaverCalls: number[] = [];
 const samples: Sample[] = [];
+if (config.oldEngine) pretendOldEngine();
 Object.assign(window, {
   tizen: api,
   webapis: {

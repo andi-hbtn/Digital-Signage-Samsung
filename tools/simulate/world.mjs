@@ -126,6 +126,8 @@ function assetOf(locate, base, name, poster) {
 /**
  * Manifesti v3 i një fushate. `zones` është lista e artikujve të çdo zone: `['skedari', sekonda]`.
  * Çdo video merr posterin e vet (`<emri>.jpg`), si te platforma (TASK-889).
+ *
+ * `later` është një fushatë e dytë me po aq zona, që e zë vendin e së parës mes `from` dhe `until` (ms).
  */
 export function manifestOf(content, locate, base) {
   const assets = {};
@@ -135,15 +137,28 @@ export function manifestOf(content, locate, base) {
     assets[asset.sha256] = asset;
     return asset.sha256;
   };
-  let id = 100;
-  const zones = content.zones.map((items, index) => ({
-    index,
-    items: items.map(([name, durationSeconds]) => ({ playlistItemId: (id += 1), assetKey: add(name), durationSeconds })),
-  }));
-  const composite = content.composite ? { assetKey: add(content.composite) } : undefined;
-  const campaign = { id: 1, layout: { mode: content.mode, zoneCount: zones.length }, zones, ...(composite ? { composite } : {}) };
-  const revision = createHash('sha256').update(JSON.stringify([campaign, assets])).digest('hex');
-  return { schemaVersion: 3, revision, schedules: [{ campaignId: 1, priority: 0, always: true }], campaigns: [campaign], assets };
+  let item = 100;
+  const campaignOf = (id, { mode, zones, composite }) => ({
+    id,
+    layout: { mode, zoneCount: zones.length },
+    zones: zones.map((items, index) => ({
+      index,
+      items: items.map(([name, durationSeconds]) => ({ playlistItemId: (item += 1), assetKey: add(name), durationSeconds })),
+    })),
+    ...(composite ? { composite: { assetKey: add(composite) } } : {}),
+  });
+  const campaigns = [campaignOf(1, content)];
+  const schedules = [{ campaignId: 1, priority: 0, always: true }];
+  if (content.later) {
+    const { from, until } = content.later;
+    campaigns.push(campaignOf(2, content.later));
+    schedules.push({
+      campaignId: 2, priority: 1, always: false, timezone: 'Europe/Tirane', daysOfWeek: 0,
+      activeFrom: new Date(from).toISOString(), activeUntil: new Date(until).toISOString(), startTimeLocal: null, endTimeLocal: null,
+    });
+  }
+  const revision = createHash('sha256').update(JSON.stringify([campaigns, assets, schedules])).digest('hex');
+  return { schemaVersion: 3, revision, schedules, campaigns, assets };
 }
 
 /** Ngadalëson një rrjedhë, që një ndërprerje rryme të bjerë edhe në mes të një shkarkimi. */
@@ -161,7 +176,11 @@ export async function startPlatform(library, content) {
   let published = null;
   /** Një version i ri i një skedari e zë vendin e të vjetrit; të tjerët mbeten. */
   const locate = (name) => [published, library].filter(Boolean).map((directory) => join(directory, name)).find((path) => existsSync(path)) ?? join(library, name);
-  const seen = { enrollments: [], plays: [], errors: [], heartbeats: 0, rejectedPlays: 0 };
+  const seen = { enrollments: [], plays: [], errors: [], heartbeats: 0, rejectedPlays: 0, refused: [], sessions: 0 };
+  /** Lejet e luajtjeve (TASK-848). Serveri i vërtetë i firmos; këtu mbahen mend, dhe vlejnë njësoj. */
+  const permits = new Map();
+  let blocked = false;
+  let refusedUpTo = 0;
   const known = new Set();
   let downloadBytesPerSecond = Infinity;
   let skewMs = 0;
@@ -184,14 +203,17 @@ export async function startPlatform(library, content) {
     }
     if (path.endsWith('/status') && path.startsWith('/player/enroll/')) {
       if (!device) return reply(response, 404, {});
-      device.status = 'ACTIVATED';
-      return reply(response, 200, { deviceId: device.deviceId, activationStatus: 'ACTIVATED', name: 'Simulator', suspendedBy: null });
+      device.status = blocked ? 'SUSPENDED' : 'ACTIVATED';
+      return reply(response, 200, { deviceId: device.deviceId, activationStatus: device.status, name: 'Simulator', suspendedBy: blocked ? 'DEVICE' : null });
     }
     if (path === '/player/session') {
       if (!device) return reply(response, 401, {});
-      return reply(response, 201, { accessToken: 'sesion', tokenType: 'Bearer', expiresIn: 3600, device: { id: device.id, deviceId: device.deviceId, name: 'Simulator' } });
+      if (blocked) return reply(response, 403, {});
+      seen.sessions += 1;
+      return reply(response, 201, { accessToken: `sesion-${seen.sessions}`, tokenType: 'Bearer', expiresIn: 3600, device: { id: device.id, deviceId: device.deviceId, name: 'Simulator' } });
     }
-    if (request.headers.authorization !== 'Bearer sesion') return reply(response, 401, {});
+    if (request.headers.authorization !== `Bearer sesion-${seen.sessions}` || seen.sessions <= refusedUpTo) return reply(response, 401, {});
+    if (blocked) return reply(response, 403, {});
     const serverTime = new Date(Date.now() + skewMs).toISOString();
     if (path === '/player/heartbeat') {
       seen.heartbeats += 1;
@@ -199,12 +221,22 @@ export async function startPlatform(library, content) {
     }
     if (path === '/player/manifest') {
       const manifest = manifestOf(content, locate, `http://127.0.0.1:${port}`);
-      const etag = `"${manifest.revision}"`;
-      if (request.headers['if-none-match'] === etag) return reply(response, 304);
-      return reply(response, 200, { ...manifest, serverTime }, { ETag: etag });
+      // Si `@Header` te serveri i vërtetë: pa të, shfletuesi do ta kthente vetë manifestin e vjetër nga kujtesa e tij.
+      const headers = { ETag: `"${manifest.revision}"`, 'Cache-Control': 'no-store, no-cache, must-revalidate' };
+      if (request.headers['if-none-match'] === headers.ETag) return reply(response, 304, '', headers);
+      const proofToken = `leja-${permits.size + 1}`;
+      const items = manifest.campaigns.flatMap((campaign) => campaign.zones.flatMap((zone) => zone.items.map((item) => item.playlistItemId)));
+      permits.set(proofToken, { revision: manifest.revision, items, issuedAt: Date.now(), valid: true });
+      return reply(response, 200, { ...manifest, serverTime, proofToken }, headers);
     }
     if (path === '/player/telemetry') {
+      const permit = permits.get(request.headers['x-manifest-capability']);
       const results = body.events.map((event, index) => {
+        const reason = refusalOf(event, permit);
+        if (reason) {
+          seen.refused.push({ ...event, reason });
+          return { occurrenceId: event.occurrenceId, index, disposition: 'rejected', reason };
+        }
         const duplicate = known.has(event.occurrenceId);
         known.add(event.occurrenceId);
         if (!duplicate) seen.plays.push(event);
@@ -212,7 +244,7 @@ export async function startPlatform(library, content) {
         return { occurrenceId: event.occurrenceId, index, disposition: duplicate ? 'duplicate' : 'accepted' };
       });
       const count = (kind) => results.filter((result) => result.disposition === kind).length;
-      return reply(response, 200, { results, accepted: count('accepted'), duplicate: count('duplicate'), rejected: 0 });
+      return reply(response, 200, { results, accepted: count('accepted'), duplicate: count('duplicate'), rejected: count('rejected') });
     }
     if (path === '/player/playback-errors') {
       seen.errors.push(body);
@@ -220,6 +252,15 @@ export async function startPlatform(library, content) {
     }
     return reply(response, 404, {});
   });
+
+  /** `manifestProofCovers` te serveri i vërtetë: revizioni, artikulli, dhe fillimi jo para lëshimit të lejes. */
+  function refusalOf(event, permit) {
+    if (!permit) return 'leja mungon';
+    if (!permit.valid) return 'leja skadoi';
+    if (event.manifestRevision !== permit.revision) return 'revizion tjetër nga ai i lejes';
+    if (!permit.items.includes(event.playlistItemId)) return `artikulli ${event.playlistItemId} nuk është te leja`;
+    return Date.parse(event.playedAt) < permit.issuedAt - 300_000 ? 'luajtja është më e vjetër se leja' : null;
+  }
 
   function sendMedia(request, response, file) {
     if (!existsSync(file)) return reply(response, 404);
@@ -252,6 +293,12 @@ export async function startPlatform(library, content) {
     slowDownloads: (bytesPerSecond) => (downloadBytesPerSecond = bytesPerSecond),
     /** Sa përpara reales është ora që jep serveri; për TV-në, kjo është njësoj si një orë e gabuar. */
     skewClock: (ms) => (skewMs = ms),
+    /** Lejet e lëshuara deri tani skadojnë, si pas 8 ditësh. */
+    expirePermits: () => permits.forEach((permit) => (permit.valid = false)),
+    /** Çdo sesion i dhënë refuzohet me `401`, si kur ndërrohet sekreti i serverit. I riu pranohet. */
+    forgetSessions: () => (refusedUpTo = seen.sessions),
+    /** Pajisja pezullohet nga paneli, ose lirohet. */
+    block: (value) => (blocked = value),
     networkDown: stop,
     networkUp: () => listen(server, port),
     close: stop,

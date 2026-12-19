@@ -1,6 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { defineConfig, type Plugin } from 'vite';
+// @ts-expect-error — mjet i LG-së në .mjs, pa tipe; i njëjti modul që përdor porta e përbashkët.
+import { FLOOR_PRELUDE } from '../Digital-Signage-LG/tools/forbidden-apis.mjs';
 
 /**
  * Dy build-e nga një burim — `TRACK=signage` (panel komercial) dhe `TRACK=tv` (Smart TV).
@@ -62,10 +64,24 @@ function tizenConfigXml(): Plugin {
   };
 }
 
+/** Rreshti i parë i bundle-it, si te LG-ja: një funksion që e kërkon esbuild dhe mungon te Chromium 53 (LG-048). */
+function floorPrelude(): Plugin {
+  return {
+    name: 'absignage-floor-prelude',
+    apply: 'build',
+    generateBundle(_options, bundle): void {
+      for (const name of Object.keys(bundle)) {
+        const file = bundle[name];
+        if (file?.type === 'chunk') file.code = FLOOR_PRELUDE + file.code;
+      }
+    },
+  };
+}
+
 export default defineConfig({
   base: './',
   publicDir: LG_PUBLIC,
-  plugins: [classicScriptTag(), tizenConfigXml()],
+  plugins: [classicScriptTag(), tizenConfigXml(), floorPrelude()],
   resolve: { alias: { '@lg': LG_SRC } },
   define: {
     __TRACK__: JSON.stringify(track),

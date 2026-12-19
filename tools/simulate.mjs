@@ -83,8 +83,11 @@ function bundlePageScript() {
   return pageScript;
 }
 
-/** Një TV i simuluar: disku dhe profili i shfletuesit mbeten mes nisjeve, si te pajisja. */
-async function createTv(name, track, content) {
+/**
+ * Një TV i simuluar: disku dhe profili i shfletuesit mbeten mes nisjeve, si te pajisja.
+ * `oldEngine`: faqja humb çdo funksion dhe stil që Chromium 53 nuk e ka (`page.ts`).
+ */
+async function createTv(name, track, content, { oldEngine = false } = {}) {
   const dir = join(OUT, name);
   rmSync(dir, { recursive: true, force: true });
   mkdirSync(dir, { recursive: true });
@@ -92,7 +95,7 @@ async function createTv(name, track, content) {
   const device = await startDevice(join(dir, 'disku'));
   await buildPlayer(track, `${platform.url}/api/v1/`, join(dir, 'app'));
   const zones = content.zones.length;
-  const script = `var __SIMULATOR__ = ${JSON.stringify({ disk: device.url, root: device.root, zones })};\n${await bundlePageScript()}`;
+  const script = `var __SIMULATOR__ = ${JSON.stringify({ disk: device.url, root: device.root, zones, oldEngine })};\n${await bundlePageScript()}`;
   /** Mostrat e çdo nisjeje, më vete: një luajtje e prerë nga rryma nuk raportohet, dhe ashtu duhet. */
   const boots = [];
   const lines = [];
@@ -146,8 +149,8 @@ async function createTv(name, track, content) {
     },
     /** Luajtjet e raportuara: ato që mori platforma, dhe ato që ende presin në diskun e pajisjes. */
     plays: () => {
-      const queue = 'wgt-private/outbox/proof-of-play.json';
-      return [...platform.seen.plays, ...(device.has(queue) ? device.read(queue).entries : [])];
+      const queue = device.files().filter((path) => /\/outbox\/proof-of-play(-\d+)?\.json$/.test(path));
+      return [...platform.seen.plays, ...queue.flatMap((path) => device.read(path).entries)];
     },
     close: async () => {
       await page?.kill();
@@ -162,13 +165,14 @@ async function createTv(name, track, content) {
 /** Artikujt që përfaqëson një burim te një zonë, sipas manifestit që mori player-i. */
 function itemsOf(tv) {
   const manifest = manifestOf(tv.content, tv.platform.locate, tv.platform.url);
-  const [campaign] = manifest.campaigns;
   const keyOf = (src) => (src.startsWith('file:') ? basename(src) : Object.keys(manifest.assets).find((key) => manifest.assets[key].url === src));
   return (zone, src) => {
     const key = keyOf(src);
     if (key === undefined) return []; // posteri i një videoje: figurë, jo artikull
-    const items = campaign.zones[zone].items;
-    return key === campaign.composite?.assetKey ? [items[0].playlistItemId] : items.filter((item) => item.assetKey === key).map((item) => item.playlistItemId);
+    return manifest.campaigns.flatMap(({ zones, composite }) => {
+      const { items } = zones[zone];
+      return key === composite?.assetKey ? [items[0].playlistItemId] : items.filter((item) => item.assetKey === key).map((item) => item.playlistItemId);
+    });
   };
 }
 
@@ -197,6 +201,7 @@ function playbackProblems(tv, allSamples = tv.samples()) {
       ...problem(plays.phantom.length > 0, `proof-of-play: ${plays.phantom.length} luajtje që ekrani nuk i pa: ${JSON.stringify(plays.phantom[0])}`),
       ...problem(plays.missing.length > 0, `proof-of-play: ${plays.missing.length} shfaqje pa raport: ${JSON.stringify(plays.missing[0])}`),
       ...problem(decoders > 1, `${decoders} video njëherësh, me buxhet 1`),
+      ...problem(tv.platform.seen.refused.length > 0, `serveri refuzoi ${tv.platform.seen.refused.length} luajtje: ${tv.platform.seen.refused[0]?.reason}`),
       ...problem(broken.length > 0, `imazh i prishur në ekran: ${broken.map((src) => basename(src)).join(', ')}`),
       ...tv.platform.seen.errors.filter((error) => !isWaitingForDecoder(error)).map((error) => `gabim luajtjeje: ${error.errorCode} — ${error.message}`),
       ...tv.lines.filter((line) => line.includes('GABIM NË FAQE')),
@@ -205,8 +210,8 @@ function playbackProblems(tv, allSamples = tv.samples()) {
 }
 
 /** Luajtje e pandërprerë, nga çasti kur çdo zonë ka përmbajtje. */
-const playback = (track, content) => async (name, { seconds }) => {
-  const tv = await createTv(name, track, content);
+const playback = (track, content, engine) => async (name, { seconds }) => {
+  const tv = await createTv(name, track, content, engine);
   try {
     await tv.powerOn();
     const started = Date.now();
@@ -370,6 +375,127 @@ async function clockCorrected(name) {
   }
 }
 
+/**
+ * Pa rrjet, fushata e dytë fillon dhe mbaron në orën e vet: oraret i kontrollon pajisja (LG-045). Vonesa e lejuar
+ * është kontrolli çdo 10 s plus artikulli që luan, sepse kalimi bëhet në kufirin e tij. Fushatat nuk kanë asnjë
+ * skedar të përbashkët, që çdo shfaqje të njihet se cilës i përket.
+ */
+async function offlineSchedule(name) {
+  const from = Date.now() + 40_000;
+  const until = from + 30_000;
+  const later = { mode: 'FULL_SCREEN', zones: [[['menu.jpg', 5], ['reklama-a.mp4', 8]]], from, until };
+  const tv = await createTv(name, 'signage', { mode: 'FULL_SCREEN', zones: [[['logo.png', 5], ['oferta.avif', 5]]], later });
+  try {
+    await tv.powerOn();
+    await tv.until('luajtja e parë', tv.playing, 30_000);
+    tv.platform.networkDown();
+    await tv.watch(until + 20_000 - Date.now());
+    const late = showsOf(tv.samples(), 0).filter((show) => itemsOf(tv)(0, show.src).some((item) => item >= 103));
+    const startedMs = late.length > 0 ? late[0].from - from : null;
+    const endedMs = late.length > 0 ? late.at(-1).to - until : null;
+    const allowed = 10_000 + 8_000 + 1_500;
+    return {
+      startedMs,
+      endedMs,
+      problems: [
+        ...problem(startedMs === null, 'fushata e dytë nuk filloi kurrë pa rrjet'),
+        ...problem(startedMs !== null && (startedMs < -500 || startedMs > allowed), `fushata e dytë filloi ${startedMs} ms pas orës së vet`),
+        ...problem(endedMs !== null && endedMs > allowed, `fushata e dytë luajti edhe ${endedMs} ms pas fundit të vet`),
+        ...playbackProblems(tv).problems,
+      ],
+    };
+  } finally {
+    await tv.close();
+  }
+}
+
+/** Sa kohë nuk u pa asnjë përmbajtje në asnjë zonë. */
+const hiddenMs = (samples) =>
+  samples.reduce((total, sample, index) => {
+    const shows = sample.zones.some((seen) => seen.paints === 'video' || seen.paints === 'image');
+    return shows ? total : total + Math.min(250, (samples[index + 1]?.t ?? sample.t) - sample.t);
+  }, 0);
+
+/** Serveri nuk e pranon më sesionin (`401`): ekrani vazhdon, dhe pajisja merr një sesion të ri (LG-047). */
+async function refusedSession(name) {
+  const tv = await createTv(name, 'signage', ZONES);
+  try {
+    await tv.powerOn();
+    await tv.until('luajtja e parë', tv.playing, 40_000);
+    tv.samples().length = 0;
+    tv.platform.forgetSessions();
+    const before = tv.platform.seen.heartbeats;
+    await tv.until('sesioni i ri', () => tv.platform.seen.sessions === 2 && tv.platform.seen.heartbeats > before, 135_000);
+    const hidden = hiddenMs(tv.samples());
+    return { hiddenMs: hidden, problems: [...problem(hidden > 0, `ekrani u fsheh për ${hidden} ms`), ...playbackProblems(tv).problems] };
+  } finally {
+    await tv.close();
+  }
+}
+
+/** Pajisja pezullohet nga paneli: luajtja ndalet vërtet, jo vetëm nën një ekran tjetër, dhe kthehet kur lirohet (LG-045). */
+async function suspended(name) {
+  const tv = await createTv(name, 'signage', ZONES);
+  const shown = () => tv.samples().at(-1).zones.some((seen) => seen.paints === 'video' || seen.paints === 'image');
+  try {
+    await tv.powerOn();
+    await tv.until('luajtja e parë', tv.playing, 40_000);
+    tv.platform.block(true);
+    await tv.until('ekrani i pezullimit', () => !shown(), 75_000);
+    await tv.watch(1_000);
+    tv.samples().length = 0;
+    const before = tv.plays().length;
+    await tv.watch(20_000);
+    const hiddenPlays = tv.plays().length - before;
+    const decoders = Math.max(...tv.samples().map((sample) => sample.decoders));
+    tv.platform.block(false);
+    await tv.until('kthimi i luajtjes', tv.playing, 30_000);
+    tv.samples().length = 0;
+    await tv.watch(15_000);
+    return {
+      hiddenPlays,
+      decoders,
+      problems: [
+        ...problem(hiddenPlays > 0, `${hiddenPlays} luajtje u regjistruan ndërsa ekrani tregonte pezullimin`),
+        ...problem(decoders > 0, `${decoders} video vazhdonte fshehtas, me dekoderin e zënë`),
+        ...playbackProblems(tv).problems.filter((text) => !text.startsWith('proof-of-play')),
+      ],
+    };
+  } finally {
+    await tv.close();
+  }
+}
+
+/** Leja e vjetër skadon ndërsa TV-ja është e fikur dhe përmbajtja nuk ndryshon: luajtjet e reja duhen pranuar (LG-044). */
+async function renewedPermit(name) {
+  const tv = await createTv(name, 'signage', ZONES);
+  const { seen } = tv.platform;
+  try {
+    await tv.powerOn();
+    await tv.until('luajtja e parë', tv.playing, 40_000);
+    await tv.powerOff();
+    tv.platform.expirePermits();
+    const arrived = seen.plays.length;
+    await tv.powerOn();
+    await tv.until('luajtja pas nisjes', tv.playing, 20_000);
+    // Dërgimi i parë mban artikujt që nisën para manifestit të ri, me lejen e vjetër: më së shumti një për zonë. Tjetri vjen pas një minute.
+    await tv.until('luajtjet me lejen e re', () => seen.plays.length > arrived || seen.refused.length > tv.zones, 150_000);
+    const lost = seen.refused.length;
+    const accepted = seen.plays.length - arrived;
+    return {
+      accepted,
+      lost,
+      problems: [
+        ...problem(accepted === 0, 'asnjë luajtje nuk u pranua me lejen e re'),
+        ...problem(lost > tv.zones, `${lost} luajtje u refuzuan: ${seen.refused[0]?.reason}`),
+        ...tv.lines.filter((line) => line.includes('GABIM NË FAQE')),
+      ],
+    };
+  } finally {
+    await tv.close();
+  }
+}
+
 const SCENARIOS = {
   'ekran-i-plote': playback('signage', FULL),
   zona: playback('signage', ZONES),
@@ -380,6 +506,11 @@ const SCENARIOS = {
   rryma: powerCuts,
   kthimi: homeAndBack,
   ora: clockCorrected,
+  orari: offlineSchedule,
+  sesioni: refusedSession,
+  pezullimi: suspended,
+  leja: renewedPermit,
+  'motor-i-vjeter': playback('signage', COMPOSITE, { oldEngine: true }),
 };
 
 const { values, positionals } = parseArgs({

@@ -2,11 +2,12 @@ import { startPlayer } from '@lg/app/run-player.js';
 import { createWebPlatform } from '@lg/platform/web/index.js';
 import type { Platform } from '@lg/platform/types.js';
 import { createTizenPlatform } from './platform/tizen/index.js';
+import { resumeVideosOnReturn } from './platform/tizen/resume-video.js';
 import { keepScreenSaverOff } from './platform/tizen/screen-saver.js';
 
 /**
- * Pika e hyrjes së player-it Samsung: fik mbrojtësin e ekranit, zgjedh adapterin Tizen dhe nis player-in
- * e përbashkët.
+ * Pika e hyrjes së player-it Samsung: fik mbrojtësin e ekranit, rinis videot pas Home → kthim, zgjedh
+ * adapterin Tizen dhe nis player-in e përbashkët.
  *
  * E gjithë rrjedha (aktivizimi, sinkronizimi, heartbeat-i, luajtja, watchdog-u) është
  * `startPlayer` i LG-së (LG-039), i lexuar nga dosja fqinje dhe jo i kopjuar (ADR-018).
@@ -25,8 +26,11 @@ function platformForTrack(track: string): Platform {
 
 const track = typeof __TRACK__ === 'string' ? __TRACK__ : 'web';
 
-// Para player-it dhe jashtë adapterit: një ekran gabimi («Nisja dështoi») nuk duhet të mbulohet as ai.
-if (track !== 'web') keepScreenSaverOff();
+if (track !== 'web') {
+  // Para player-it dhe jashtë adapterit: një ekran gabimi («Nisja dështoi») nuk duhet të mbulohet as ai.
+  keepScreenSaverOff();
+  resumeVideosOnReturn();
+}
 
 startPlayer(() => platformForTrack(track), {
   apiBaseUrl: __API_BASE_URL__,

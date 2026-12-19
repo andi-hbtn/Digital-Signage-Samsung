@@ -904,6 +904,16 @@
       webapis: attempt(function () {
         return env.webapis.productinfo.getVersion();
       }),
+      // Player-i dërgon zonën e `Intl`-it. Të tria shkruhen krah për krah, që të shihet cila gabon.
+      zonaOrare: {
+        intl: attempt(function () {
+          return new Intl.DateTimeFormat().resolvedOptions().timeZone;
+        }),
+        tizen: attempt(function () {
+          return String(env.tizen.time.getLocalTimezone());
+        }),
+        minutaNgaUtc: -new Date(env.now()).getTimezoneOffset(),
+      },
     };
     rec(env, 'q0_motori', out);
     env.ui.answer('q0', 'Chromium ' + (out.chromium || '?') + ' · Tizen ' + (out.tizen.ok ? out.tizen.vlera : '?') +
@@ -1567,7 +1577,9 @@
       } else {
         var video = summarize(out.video);
         var avplay = summarize(out.avplay);
-        env.ui.answer('q5', video.text, video.kind);
+        // Vendos forma e player-it: pa të, «luan» për `.mp4` nuk thotë asgjë për të.
+        var asPlayer = out.video.siPlayer && out.video.siPlayer.verdikti === 'luan' && out.imazhiLokal && out.imazhiLokal.verdikti === 'shfaqet';
+        env.ui.answer('q5', video.text + ' · imazhi lokal ' + (out.imazhiLokal ? out.imazhiLokal.verdikti : 'pa provuar'), asPlayer ? 'ok' : 'jo');
         env.ui.answer('q5av', avplay.text, avplay.kind);
       }
       if (cleanupPath && destination === 'downloads') removeIfPresent(env, cleanupPath, done);
@@ -1618,12 +1630,90 @@
             next();
           });
         });
+        tasks.push(function (next) {
+          asPlayerStores(env, network, destination, 'a', function (src, error, path) {
+            if (!src) {
+              out.video.siPlayer = { verdikti: 'nuk u ruajt', gabim: error };
+              next();
+              return;
+            }
+            out.leximi64KB = readSpeed(env, path);
+            playVideo(env, src, function (v) {
+              v.src = src;
+              out.video.siPlayer = v;
+              removeIfPresent(env, path, next);
+            });
+          });
+        });
+        tasks.push(function (next) {
+          asPlayerStores(env, env.config.serverUrl + '/media/img.jpg', destination, 'b', function (src, error, path) {
+            if (!src) {
+              out.imazhiLokal = { verdikti: 'nuk u ruajt', gabim: error };
+              next();
+              return;
+            }
+            loadImage(env, src, function (r) {
+              out.imazhiLokal = r;
+              removeIfPresent(env, path, next);
+            });
+          });
+        });
         for (var j = 0; j < sources.length; j += 1) tasks.push(avTask(sources[j][0], sources[j][1]));
         tasks.push(avTask('rrjeti', network));
         series(env, tasks, function () {
           finish(d.virtuale);
         });
       });
+    });
+  }
+
+  /**
+   * Siç e ruan player-i: shkarkim me emrin `<sha256>.part`, riemërtim te `<sha256>`, pa prapashtesë. Një
+   * platformë që e gjen formatin nga emri do jepte «luan» për `video.mp4` dhe ekran bosh te player-i.
+   * `cb(uri)`, ose `cb(null, gabimi)`.
+   */
+  function asPlayerStores(env, url, destination, digit, cb) {
+    var name = new Array(65).join(digit);
+    var fs = env.tizen.filesystem;
+    removeIfPresent(env, destination + '/' + name, function () {
+      downloadFile(env, { url: url, destination: destination, fileName: name + '.part', headers: {}, stallMs: 30000, label: 'Siç e ruan player-i' }, function (d) {
+        if (!d.ok) {
+          cb(null, d.gabim);
+          return;
+        }
+        tizenAsync(env, 10000, function (ok, fail) {
+          fs.rename(d.virtuale, name, ok, fail);
+        }, function (r) {
+          var uri = r.ok ? attempt(function () {
+            return String(fs.toURI(destination + '/' + name));
+          }) : r;
+          if (uri.ok) cb(uri.vlera, null, destination + '/' + name);
+          else cb(null, uri.gabim);
+        });
+      });
+    });
+  }
+
+  /** Sa shpejt jep disku copat 64 KB që player-i lexon për sha256. */
+  function readSpeed(env, path) {
+    return attempt(function () {
+      var handle = env.tizen.filesystem.openFile(path, 'r');
+      var started = env.now();
+      var total = 0;
+      var slowest = 0;
+      try {
+        while (total < 8 * MB) {
+          var before = env.now();
+          var bytes = handle.readData(64 * 1024);
+          slowest = Math.max(slowest, env.now() - before);
+          if (!bytes.length) break;
+          total += bytes.length;
+          if (bytes.length < 64 * 1024) break;
+        }
+      } finally {
+        handle.close();
+      }
+      return { bajt: total, ms: env.now() - started, copaMeENgadalteMs: slowest };
     });
   }
 

@@ -2,6 +2,14 @@
 
 The operational index: what is done, what is measured, what is blocked. Newest first.
 
+**SAM-007 simulatori, SAM-020 DONE, SAM-019 IN_PROGRESS** (2026-12-19, dega `sam-016-puna-pa-tv`).
+- `npm run simulate`: player-i i ndërtuar në Chromium të vërtetë, me `tizen` të rremë mbi disk të vërtetë. Tetë
+  prova: zona, pa rrjet, ndërprerje rryme, Home. Nuk provon asgjë për TV-në.
+- Gjeti menjëherë SAM-020: vula e markës nuk ishte në paketë (`public/` i LG-së jashtë pin-it dhe build-it).
+- SAM-019: pas Home, videoja që platforma e la të ndalur rinis vetë.
+- Matësi i SAM-002 provonte vetëm `.mp4`; player-i ruan `<sha256>` pa prapashtesë. Tani provohet forma e player-it.
+- **Gjetje për bërthamën (LG):** luajtja gjatë gjumit të faqes raportohet pa kufi (`tasks/P4/SAM-009.md`).
+
 **SAM-018 DONE** (2026-12-18, dega `sam-016-puna-pa-tv`). Rryma që ikën nuk humb shkrime dhe nuk lë mbetje.
 - Nisja mbyll çfarë mbeti te `staging/` dhe fshin shkarkimet e papërfunduara. Një lexim pret shkrimin në rrugë
   të të njëjtit skedar. Player-i nuk varet më nga fakti nëse `moveFile` është atomik.

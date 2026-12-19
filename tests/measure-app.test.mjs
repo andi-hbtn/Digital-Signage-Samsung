@@ -460,7 +460,10 @@ describe('suita e plotë mbi një TV të rreme, kundrejt serverit të vërtetë 
     expect(results.q4_cors.provat.fetchGetPaCors.kaloi).toBe(true);
     expect(results.q5_luajtja_lokale.video).toMatchObject({
       toURI: { verdikti: 'luan', kuadro: [0, 0] }, rrugaAbsolute: { verdikti: 'gabim' }, rrjeti: { verdikti: 'luan' }, blob: { verdikti: 'luan' },
+      siPlayer: { verdikti: 'luan', src: expect.stringMatching(/\/a{64}$/) },
     });
+    expect(results.q5_luajtja_lokale).toMatchObject({ imazhiLokal: { verdikti: 'shfaqet' }, leximi64KB: { ok: true, vlera: { bajt: expect.any(Number) } } });
+    expect(results.q0_motori.zonaOrare).toMatchObject({ intl: { ok: true }, tizen: { ok: false }, minutaNgaUtc: expect.any(Number) });
     expect(results.q5_luajtja_lokale.avplay).toMatchObject({ toURI: { verdikti: 'luan' }, rrugaAbsolute: { verdikti: 'gabim' }, rrjeti: { verdikti: 'luan' } });
     expect(results.q6_dekoderat.maxConcurrentVideos).toBe(2);
     expect(results.q6_dekoderat.paZe.maksimumi).toBe(2);
@@ -468,7 +471,7 @@ describe('suita e plotë mbi një TV të rreme, kundrejt serverit të vërtetë 
     expect(results.q9_formatet.skedaret['img.webp'].verdikti).toBe('shfaqet');
     expect(Object.keys(results.q9_formatet.skedaret)).not.toContain('h264-1080p-pa-ze.mp4');
     expect(results.q1_mbushja).toMatchObject({ shkruar: { mb: 20, ndaloi: 'kufiri i sigurisë' }, pastrimi: 'u fshi' });
-    expect(tv.text('q5')).toBe('toURI luan · rrugaAbsolute gabim · rrjeti luan · blob luan');
+    expect(tv.text('q5')).toBe('toURI luan · rrugaAbsolute gabim · rrjeti luan · blob luan · siPlayer luan · imazhi lokal shfaqet');
     expect(tv.text('q5av')).toBe('toURI luan · rrugaAbsolute gabim · rrjeti luan');
     expect(tv.text('q9')).toContain('jpg shfaqet · webp shfaqet · avif gabim');
     expect(tv.elements.get('pergjigja-q9js').className).toBe('pergjigje gjate info');
@@ -496,7 +499,7 @@ describe('suita e plotë mbi një TV të rreme, kundrejt serverit të vërtetë 
 
   it('një platformë e rreptë: CORS-i i zbatuar, header-i i hequr, një dekoder, DUID-i i njëjtë pas riinstalimit', async () => {
     const duid = 'TVEPROVES00002';
-    const engine = { enforceCors: true, stripsAuthorization: true, decoders: 1 };
+    const engine = { enforceCors: true, stripsAuthorization: true, decoders: 1, needsExtension: true };
     const first = createTv({ base, duid, engine }).start();
     await first.waitFor(/^Mbaroi/);
     expect(first.errors).toEqual([]);
@@ -507,6 +510,10 @@ describe('suita e plotë mbi një TV të rreme, kundrejt serverit të vërtetë 
     expect(results.q3_header).toMatchObject({ authorizationMberriti: false, kerkesa: 1 });
     expect(first.text('q3')).toContain('NUK mbërriti');
     expect(results.q6_dekoderat.maxConcurrentVideos).toBe(1);
+
+    // `.mp4`-ja luan, por player-i ruan pa prapashtesë: përgjigjja është «jo».
+    expect(results.q5_luajtja_lokale.video).toMatchObject({ toURI: { verdikti: 'luan' }, siPlayer: { verdikti: 'gabim' } });
+    expect(first.elements.get('pergjigja-q5').className).toBe('pergjigje jo');
 
     // Riinstalimi: disk dhe localStorage të rinj, i njëjti TV. Krahason serveri.
     const reinstalled = createTv({ base, duid, engine }).start();

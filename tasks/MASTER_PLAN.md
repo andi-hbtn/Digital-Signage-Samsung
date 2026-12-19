@@ -3,7 +3,7 @@
 The roadmap for this repository. It must reflect **actual repository state**, not intent. If it
 disagrees with the filesystem, the filesystem is right and this file is stale.
 
-Last updated: 2026-12-18 (SAM-018 DONE: nisja mbyll shkrimet që rryma i la përgjysmë dhe fshin shkarkimet e papërfunduara). Para kësaj: 2026-12-18 (SAM-017 DONE: sha256 llogaritet në pajisje; më parë një video me madhësinë e duhur dhe e prishur në mes pranohej). Para kësaj: 2026-12-18 (SAM-016 DONE, defekt kritik: asnjë shkrim në disk nuk do kalonte në pajisje, sepse `moveFile` merr dosjen e mbërritjes dhe jo skedarin). Para kësaj: 2026-12-18 (SAM-015 i ri, IN_PROGRESS: player-i e fik vetë mbrojtësin e ekranit; mbetet vëzhgimi në TV). Para kësaj: 2026-12-18 (SAM-002 IN_PROGRESS: app-i i matjes, serveri i provës dhe udhëzuesi i seancës gati; pyetja 10, mbrojtësi i ekranit, u shtua; seanca në TV pret SAM-001). Para kësaj: 2026-12-17 (SAM-012: gjetje — raportimi i përditësimit nuk ka rrugë as te LG-ja; dy rrugë për vendim të pronarit). Para kësaj: 2026-12-17 (SAM-010 IN_PROGRESS: udhëzuesi i instalimit në TV si DRAFT, me tabelën e matjeve për rrymën dhe Developer Mode). Para kësaj: 2026-12-17 (SAM-009 IN_PROGRESS: outbox-et, gabimet dhe heartbeat-i i bërthamës provuar përmes ruajtjes Tizen, me rindezje dhe rikthim rrjeti; pa kod të ri). Para kësaj: 2026-12-17 (SAM-005 IN_PROGRESS: identiteti `samsung-<UUID>` dhe sekretet në dy kopje, skedar + `localStorage`; aktivizimi i vërtetë i LG-së kalon mbi adapterin Tizen; mbeten provat në TV). Para kësaj: 2026-12-17 (SAM-006 IN_PROGRESS: ruajtja Tizen e shkruar dhe e provuar me `tizen` të rremë, suita e konformitetit e LG-së kalon; mbeten 24 orët offline dhe raporti i pajisjes, që presin SAM-002; LG-040 te LG-ja). Para kësaj: 2026-12-17 (SAM-004 DONE: backend-i njeh `TIZEN_*` dhe `WGT`, TASK-903 te `digital-signage`; ADR-018 u zhvendos atje). Para kësaj: 2026-12-17 (SAM-003 DONE: skeleti mbi bërthamën e LG-së, porta jeshile, ADR-018 i pranuar,
+Last updated: 2026-12-19 (simulatori i player-it, SAM-007; SAM-020 DONE: vula e markës mungonte në paketë; SAM-019: videoja rinis pas Home). Para kësaj: 2026-12-18 (SAM-018 DONE: nisja mbyll shkrimet që rryma i la përgjysmë dhe fshin shkarkimet e papërfunduara). Para kësaj: 2026-12-18 (SAM-017 DONE: sha256 llogaritet në pajisje; më parë një video me madhësinë e duhur dhe e prishur në mes pranohej). Para kësaj: 2026-12-18 (SAM-016 DONE, defekt kritik: asnjë shkrim në disk nuk do kalonte në pajisje, sepse `moveFile` merr dosjen e mbërritjes dhe jo skedarin). Para kësaj: 2026-12-18 (SAM-015 i ri, IN_PROGRESS: player-i e fik vetë mbrojtësin e ekranit; mbetet vëzhgimi në TV). Para kësaj: 2026-12-18 (SAM-002 IN_PROGRESS: app-i i matjes, serveri i provës dhe udhëzuesi i seancës gati; pyetja 10, mbrojtësi i ekranit, u shtua; seanca në TV pret SAM-001). Para kësaj: 2026-12-17 (SAM-012: gjetje — raportimi i përditësimit nuk ka rrugë as te LG-ja; dy rrugë për vendim të pronarit). Para kësaj: 2026-12-17 (SAM-010 IN_PROGRESS: udhëzuesi i instalimit në TV si DRAFT, me tabelën e matjeve për rrymën dhe Developer Mode). Para kësaj: 2026-12-17 (SAM-009 IN_PROGRESS: outbox-et, gabimet dhe heartbeat-i i bërthamës provuar përmes ruajtjes Tizen, me rindezje dhe rikthim rrjeti; pa kod të ri). Para kësaj: 2026-12-17 (SAM-005 IN_PROGRESS: identiteti `samsung-<UUID>` dhe sekretet në dy kopje, skedar + `localStorage`; aktivizimi i vërtetë i LG-së kalon mbi adapterin Tizen; mbeten provat në TV). Para kësaj: 2026-12-17 (SAM-006 IN_PROGRESS: ruajtja Tizen e shkruar dhe e provuar me `tizen` të rremë, suita e konformitetit e LG-së kalon; mbeten 24 orët offline dhe raporti i pajisjes, që presin SAM-002; LG-040 te LG-ja). Para kësaj: 2026-12-17 (SAM-004 DONE: backend-i njeh `TIZEN_*` dhe `WGT`, TASK-903 te `digital-signage`; ADR-018 u zhvendos atje). Para kësaj: 2026-12-17 (SAM-003 DONE: skeleti mbi bërthamën e LG-së, porta jeshile, ADR-018 i pranuar,
 LG-038 dhe LG-039 te depoja e LG-së). Para kësaj: 2026-12-17 (SAM-001 IN_PROGRESS: «hello Tizen», udhëzuesi i certifikatës, instaluesi zyrtar
 i CLI-së i gjetur dhe i lexuar; instalimi pret lejen. `main` është dega default). Para kësaj: 2026-12-17
 (plani i parë: 14 task-e).
@@ -32,10 +32,10 @@ nuk varet nga dosja. ID-të janë `SAM-0xx`, të dallueshme nga `TASK-0xx` (`dig
 ## Phase Overview
 
 ```text
-P0 → IN_PROGRESS  Baza: mjetet, matjet, skeleti, backend-i  (2 done, 2 in progress)
+P0 → IN_PROGRESS  Baza: mjetet, matjet, skeleti, backend-i  (3 done, 2 in progress)
 P1 → IN_PROGRESS  Protokolli: çiftimi, identiteti, sekretet  (1 in progress: kodi gati, pret TV-në)
 P2 → IN_PROGRESS  Përmbajtja: ruajtja lokale           (3 done, 1 in progress: kodi gati, pret TV-në)
-P3 → IN_PROGRESS  Luajtja: zonat, dekoderat, mbrojtësi i ekranit  (1 in progress: kodi gati, 2 TODO)
+P3 → IN_PROGRESS  Luajtja: zonat, dekoderat, mbrojtësi i ekranit  (3 in progress: kodi gati, pret TV-në; 1 TODO)
 P4 → IN_PROGRESS  Telemetria                           (1 in progress: provuar në kod, pret TV-në)
 P5 → IN_PROGRESS  Platformat: TV, panel                (1 in progress, 1 blocked)
 P6 → TODO   Terreni: instalimi, 24/7, dyqani            (3 TODO)
@@ -60,7 +60,7 @@ shitësi.
 - një skelet mbi bërthamën e LG-së me portën jeshile;
 - backend-i që njeh `TIZEN_*`.
 
-**Tasks:** 4. SAM-001, SAM-002, SAM-003, SAM-004.
+**Tasks:** 5. SAM-001, SAM-002, SAM-003, SAM-004, SAM-020.
 **Depends on:** pronari (llogaria Samsung, TV në Developer Mode). ADR-018 u pranua më 2026-12-17.
 **Exit criterion:** një `.wgt` i ndërtuar këtu hapet në TV-në e pronarit, dhe
 `docs/reports/tizen-tv-measurements.md` u përgjigjet dhjetë pyetjeve.
@@ -81,7 +81,7 @@ degraduar i deklaruar.
 ### P3 — Luajtja · **IN_PROGRESS**
 
 **Objective:** `FULL_SCREEN`, pastaj zonat, brenda buxhetit të matur të dekoderave.
-**Tasks:** 3. SAM-007, SAM-008 (i kushtëzuar), SAM-015.
+**Tasks:** 4. SAM-007, SAM-008 (i kushtëzuar), SAM-015, SAM-019.
 **Exit criterion:** 120 s matje me `DRITARE E ZEZË` = 0.
 
 ### P4 — Telemetria · **IN_PROGRESS**
@@ -114,7 +114,7 @@ degraduar i deklaruar.
 | SAM-016 | P2 | Çdo shkrim në disk do dështonte në pajisje: `moveFile` merr dosjen, jo skedarin | **DONE** 2026-12-18 (`completed/P2/`; i remi ishte shkruar nga i njëjti keqlexim: 38 nga 211 teste bien sapo bëhet besnik; 14 prova negative; atomiciteti në TV → SAM-002) | CRITICAL | SAM-006 |
 | SAM-017 | P2 | Një video e prishur në mes pranohej: sha256 nuk llogaritej në pajisje | **DONE** 2026-12-18 (`completed/P2/`; 64 KB + buxhet 8 ms, një herë për nisje; i njëjti hash si `sha256sum` mbi 600 MB; 24 prova negative; shpejtësia në TV → SAM-002) | HIGH | SAM-006, SAM-016 |
 | SAM-018 | P2 | Një ndërprerje rryme nuk humb asnjë shkrim dhe nuk lë mbetje në disk | **DONE** 2026-12-18 (`completed/P2/`; nisja mbyll punën e mbetur; rindezje nga disku pas çdo hapi, për tri lloje `moveFile`; 12 nga 18 teste binin më parë; 18 prova negative) | HIGH | SAM-006, SAM-016, SAM-017 |
-| SAM-007 | P3 | Luajtja: skedarë lokalë, zona, dekodera të matur | TODO | CRITICAL | SAM-002, SAM-006 |
+| SAM-007 | P3 | Luajtja: skedarë lokalë, zona, dekodera të matur | **IN_PROGRESS** 2026-12-19 (`npm run simulate`: 8 prova në Chromium të vërtetë kalojnë — zona, pa rrjet, 12 ndërprerje rryme, Home; 0 nga 4 kritere, të gjitha në TV) | CRITICAL | SAM-002, SAM-006 |
 | SAM-008 | P3 | AVPlay si rrugë rezervë, vetëm nëse matja e kërkon | TODO (i kushtëzuar) | LOW | SAM-007 |
 | SAM-009 | P4 | Telemetria në Tizen | **IN_PROGRESS** 2026-12-17 (pa kod të ri: radhët dhe heartbeat-i i LG-së mbi ruajtjen Tizen — offline → rindezje → online pa humbje e pa dyfishime; 2 prova negative; 0 nga 3 kritere, të treja në TV) | MEDIUM | SAM-005, SAM-006 |
 | SAM-010 | P5 | Adapteri Tizen, `TIZEN_TV` | **IN_PROGRESS** 2026-12-17 (`docs/runbook-instalimi-tv.md` DRAFT; 0 nga 3 kritere, të treja në TV) | HIGH | SAM-005, SAM-006, SAM-007 |
@@ -123,10 +123,12 @@ degraduar i deklaruar.
 | SAM-013 | P6 | Qëndrueshmëria 24/7 | TODO | HIGH | SAM-007, SAM-009, SAM-010/011 |
 | SAM-014 | P6 | Botimi te Samsung Seller Office | TODO (vendim i pronarit) | LOW | SAM-010, SAM-013 |
 | SAM-015 | P3 | Mbrojtësi i ekranit nuk guxon ta mbulojë përmbajtjen | **IN_PROGRESS** 2026-12-18 (fiket te nisja dhe pas çdo kthimi, për të dy produktet; 3 nga 4 kritere, 9 prova negative, `dist-tv` i provuar te Chromium-i; mbetet vëzhgimi në TV) | HIGH | SAM-002 |
+| SAM-019 | P3 | Pas Home → kthim, videoja nuk guxon të mbetet e ngrirë | **IN_PROGRESS** 2026-12-19 (rinis 258 ms pas kthimit te simulatori; 2 nga 3 kritere, 11 prova negative; mbetet shikimi në TV) | HIGH | SAM-002 |
+| SAM-020 | P0 | Vula e markës mungonte në paketë: ikonë imazhi të prishur mbi çdo ekran | **DONE** 2026-12-19 (`completed/P0/`; porta tani kërkon çdo skedar që player-i përdor, mbi build-in dhe mbi `.wgt`-në) | CRITICAL | SAM-003 |
 
-**Totals:** 18 tasks · 5 DONE · 7 IN_PROGRESS · 5 TODO · 1 BLOCKED → **27,8 %**.
+**Totals:** 20 tasks · 6 DONE · 9 IN_PROGRESS · 4 TODO · 1 BLOCKED → **30,0 %**.
 
-Numëruar nga tabela më lart më 2026-12-18:
+Numëruar nga tabela më lart më 2026-12-19:
 
 ```bash
 awk -F'|' '/^\| SAM-/ {n++; if ($5 ~ /DONE/) d++} END {printf "%d/%d = %.1f%%\n", d, n, d/n*100}' tasks/MASTER_PLAN.md
@@ -139,3 +141,4 @@ awk -F'|' '/^\| SAM-/ {n++; if ($5 ~ /DONE/) d++} END {printf "%d/%d = %.1f%%\n"
 | `../digital-signage/docs/adr/` | ADR-018 ✓ (pranuar dhe zhvendosur 2026-12-17) | vendimet e platformës jetojnë atje |
 | `../digital-signage/tasks/` | TASK-903 ✓ (migrimi `TIZEN_*`, release-i `WGT`, minimumi `TIZEN`) | kodi i backend-it është atje |
 | `../Digital-Signage-LG/tasks/` | LG-038 ✓ (`TIZEN_*`, `WGT`) · LG-039 ✓ (`src/app/run-player.ts`) | bërthama e përbashkët jeton atje |
+| `../Digital-Signage-LG/tasks/` | **propozim, pa ID:** kufi për luajtjen e raportuar gjatë gjumit; kufi për `cache.quarantine` | gjetje te bërthama, `tasks/P4/SAM-009.md` dhe `.claude/project-context.md`; presin vendim të pronarit |

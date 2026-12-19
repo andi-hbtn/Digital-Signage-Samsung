@@ -10,7 +10,7 @@ twice from one source, for two products:
 - commercial **Samsung Signage** displays, installed as a Custom App;
 - consumer **Samsung TV** sets, installed through Developer Mode.
 
-**State (2026-12-18):** the skeleton exists (SAM-003): build, pin, gate and packaging tools, and one
+**State (2026-12-19):** the skeleton exists (SAM-003): build, pin, gate and packaging tools, and one
 Tizen adapter. Its storage is written (SAM-006) and passes LG's conformance suite against a fake
 `tizen` (`tests/fake-tizen.ts`); so do identity and secrets (SAM-005). What the TV does is SAM-002's:
 its measurement app is written (`measure/sam002/`, plain ES5), but no TV has run it yet.
@@ -19,11 +19,11 @@ The technology choice and its sources are `docs/teknologjia-tizen.md`. The decis
 `tasks/MASTER_PLAN.md` holds the live state; this paragraph does not.
 
 **The player core is not written here.** It is the LG player's TypeScript core (`src/core`, `src/ui`, `src/app`,
-`src/platform/types.ts`, `src/platform/http`, `src/platform/web`), read from the sibling
+`src/platform/types.ts`, `src/platform/http`, `src/platform/web`, and the `public/` assets), read from the sibling
 `../Digital-Signage-LG` checkout through path aliases and pinned by `core.lock`. This repository adds
 three things:
 - one Tizen adapter, `src/platform/tizen`, whose `kind` selects the capabilities;
-- `main.ts` (turns the TV's screen saver off, picks the adapter, calls LG's `startPlayer`) and one
+- `main.ts` (turns the TV's screen saver off, restarts videos after Home, picks the adapter, calls LG's `startPlayer`) and one
   `config/config.xml` template;
 - packaging, installation and measurement tools.
 
@@ -59,7 +59,9 @@ npm run test              # Vitest: pin, boundary rule, .wgt checks, adapter + L
 npm run dev               # Vite on :5175, LG's in-memory `web` adapter
 npm run build:signage     # → dist-signage/ (player.js, index.html, config.xml with the version)
 npm run build:tv          # → dist-tv/
-npm run check:syntax      # LG's Chromium 53 gate + config.xml against package.json
+npm run check:syntax      # LG's Chromium 53 gate + config.xml + every file the player asks for is packaged
+npm run simulate          # the built player in real Chromium over a disk-backed fake Tizen: zones, offline,
+                          # power cuts, Home. ~2 min, needs ffmpeg + Chromium; not in the gate, proves no TV
 API_BASE_URL=https://… npm run package:tv   # tizen package -t wgt -s absignage, then verify the .wgt
 npm run sssp-config       # sssp_config.xml next to build/wgt-signage/ABSignage.wgt: <ver>, <size>, sha256
 npm run install:tv -- --target <ip>[:26101]  # sdb connect + tizen install + tizen run

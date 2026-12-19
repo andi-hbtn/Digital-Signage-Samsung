@@ -50,6 +50,28 @@ export interface FakeTizen {
 
 export type Defer = (fn: () => void) => void;
 
+/** Ku rri disku i të remit: në kujtesë te testet, një dosje e vërtetë te `tools/simulate`. */
+export interface FakeDisk {
+  files: Map<string, Uint8Array>;
+  dirs: Set<string>;
+  /** Në një hap. Dy veprime mbi një disk të vërtetë do e humbnin skedarin po të ikte rryma mes tyre. */
+  relocate(from: string, to: string): void;
+}
+
+function memoryDisk(): FakeDisk {
+  const files = new Map<string, Uint8Array>();
+  return {
+    files,
+    dirs: new Set<string>(['wgt-private']),
+    relocate(from, to) {
+      const bytes = files.get(from);
+      if (!bytes) throw new Error(`nuk ekziston: ${from}`);
+      files.delete(from);
+      files.set(to, bytes);
+    },
+  };
+}
+
 const error = (name: string, message: string): TizenError & Error =>
   Object.assign(new Error(message), { name });
 
@@ -64,11 +86,11 @@ export function createFakeTizen(
   defer: Defer = (fn) => {
     setTimeout(fn, 0);
   },
+  disk: FakeDisk = memoryDisk(),
 ): FakeTizen {
   let currentDefer = defer;
   const later: Defer = (fn) => currentDefer(fn);
-  const files = new Map<string, Uint8Array>();
-  const dirs = new Set<string>(['wgt-private']);
+  const { files, dirs } = disk;
   const downloads: TizenDownloadRequest[] = [];
   const canceled: number[] = [];
   let units: TizenStorageUnit[] | Error = [
@@ -209,9 +231,9 @@ export function createFakeTizen(
       moveFile(sourcePath, destinationPath, overwrite = false, onsuccess, onerror) {
         later(() => {
           const directory = destinationPath.replace(/\/$/, '');
-          const bytes = files.get(sourcePath);
-          if (!bytes || !dirs.has(directory)) {
-            onerror?.(error('NotFoundError', `nuk ekziston: ${bytes ? destinationPath : sourcePath}`));
+          const found = files.has(sourcePath);
+          if (!found || !dirs.has(directory)) {
+            onerror?.(error('NotFoundError', `nuk ekziston: ${found ? destinationPath : sourcePath}`));
             return;
           }
           const target = `${directory}/${sourcePath.slice(sourcePath.lastIndexOf('/') + 1)}`;
@@ -219,17 +241,15 @@ export function createFakeTizen(
             onerror?.(error('IOError', `destinacioni ekziston: ${target}`));
             return;
           }
-          files.delete(sourcePath);
-          files.set(target, bytes);
+          disk.relocate(sourcePath, target);
           onsuccess?.(target);
         });
       },
       rename(path, newName, onsuccess, onerror) {
         if (newName === '' || newName.includes('/')) throw error('InvalidValuesError', `emër i pavlefshëm: ${newName}`);
         later(() => {
-          const bytes = files.get(path);
           const target = `${parentOf(path)}/${newName}`;
-          if (!bytes) {
+          if (!files.has(path)) {
             onerror?.(error('NotFoundError', `nuk ekziston: ${path}`));
             return;
           }
@@ -237,8 +257,7 @@ export function createFakeTizen(
             onerror?.(error('IOError', `emri ekziston: ${target}`));
             return;
           }
-          files.delete(path);
-          files.set(target, bytes);
+          disk.relocate(path, target);
           onsuccess?.(target);
         });
       },

@@ -147,7 +147,7 @@ export function tableXhr(routes) {
  * video luajnë bashkë, a e përcjell menaxheri i shkarkimeve `Authorization`-in.
  */
 export function createTv({ base, config = {}, engine = {}, fake = createFakeTizen(), store = createFakeLocalStorage(), duid = 'ABCDEF12345678' }) {
-  const { enforceCors = false, decoders = 2, stripsAuthorization = false, screenSaver = 'ok' } = engine;
+  const { enforceCors = false, decoders = 2, stripsAuthorization = false, screenSaver = 'ok', needsExtension = false } = engine;
   const clock = createClock();
   fake.setDefer((fn) => {
     clock.setTimeout(fn, 0);
@@ -196,7 +196,8 @@ export function createTv({ base, config = {}, engine = {}, fake = createFakeTize
     }
     play() {
       // Vetëm një rrugë pa skemë («/opt/…») refuzohet, si një shteg që motori nuk e njeh.
-      if (!/^(https?|file|blob):/.test(this.src)) {
+      const unnamed = needsExtension && /^file:.*\/[^/.]+$/.test(this.src);
+      if (!/^(https?|file|blob):/.test(this.src) || unnamed) {
         this.error = { code: 4 };
         this.listeners.error?.();
         return Promise.reject(Object.assign(new Error('src i panjohur'), { name: 'NotSupportedError' }));

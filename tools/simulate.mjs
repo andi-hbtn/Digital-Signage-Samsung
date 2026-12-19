@@ -1,0 +1,380 @@
+#!/usr/bin/env node
+/**
+ * Player-i i ndërtuar, i luajtur në një Chromium të vërtetë kundrejt një Tizen-i simulues.
+ *
+ * Provon rrugën e plotë të paketës para se të ketë TV: çiftimi, shkarkimi në disk, sha256, luajtja nga
+ * `file:///…`, nisja pa rrjet, ndërprerjet e rrymës, Home → kthim, dhe a thotë proof-of-play atë që pa ekrani.
+ *
+ * **Nuk provon asgjë për TV-në.** Motori është Chromium-i i sotëm dhe jo ai i Tizen-it, dekoderi është
+ * softuerik, dhe `tizen` është leximi ynë i referencës. Asnjë numër këtu nuk mbyll një kriter që kërkon
+ * pajisje.
+ *
+ * Përdorimi: npm run simulate [-- <prova>…] [--seconds 60] [--cuts 15]
+ * Kërkon `ffmpeg` dhe një Chromium (`CHROME=<rruga>`, ose ai i Playwright-it). Nuk është pjesë e `npm run gate`.
+ */
+import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { basename, dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { parseArgs } from 'node:util';
+import { build } from 'vite';
+import { findChrome, openPage } from './simulate/browser.mjs';
+import { comparePlays, fromFirstPaint, zoneReport } from './simulate/report.mjs';
+import { manifestOf, startDevice, startPlatform } from './simulate/world.mjs';
+
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const OUT = join(ROOT, 'build', 'simulate');
+const MEDIA = join(OUT, 'media');
+const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
+
+/** Video H.264 me zë, si ato që ngarkohen te paneli; `hue` i bën të dallueshme me sy. */
+const VIDEOS = { 'reklama-a.mp4': [8, 0], 'reklama-b.mp4': [12, 120], 'reklama-c.mp4': [10, 240], 'e-gjate.mp4': [20, 60], 'kompozit.mp4': [11, 180] };
+const IMAGES = ['oferta.avif', 'menu.jpg', 'logo.png'];
+
+const FULL = { mode: 'FULL_SCREEN', zones: [[['reklama-a.mp4', 8], ['oferta.avif', 5], ['reklama-b.mp4', 12]]] };
+const ZONES = {
+  mode: 'FOUR_ZONE_VERTICAL',
+  zones: [[['reklama-a.mp4', 8]], [['oferta.avif', 6], ['menu.jpg', 6]], [['logo.png', 5], ['menu.jpg', 7]]],
+};
+/** Tri zona me video: më shumë se dekoderat. Pa të përbërën, zonat e marrin dekoderin me radhë. */
+const VIDEO_ZONES = { mode: 'FOUR_ZONE_VERTICAL', zones: [[['reklama-a.mp4', 8]], [['reklama-b.mp4', 12]], [['reklama-c.mp4', 10]]] };
+const COMPOSITE = { ...VIDEO_ZONES, composite: 'kompozit.mp4' };
+const LONG = { mode: 'FULL_SCREEN', zones: [[['e-gjate.mp4', 20], ['menu.jpg', 5]]] };
+
+function ffmpeg(...args) {
+  const { status, stderr } = spawnSync('ffmpeg', ['-y', '-hide_banner', '-loglevel', 'error', ...args], { encoding: 'utf8' });
+  if (status !== 0) throw new Error(`ffmpeg: ${stderr}`);
+}
+
+/** Mediat prodhohen një herë. Posteri i çdo videoje është kuadri i saj i parë, si te videoja e përbërë. */
+function ensureMedia() {
+  mkdirSync(MEDIA, { recursive: true });
+  for (const [name, [seconds, hue]] of Object.entries(VIDEOS)) {
+    const path = join(MEDIA, name);
+    if (existsSync(path)) continue;
+    ffmpeg('-f', 'lavfi', '-i', `testsrc2=size=1920x1080:rate=30:duration=${seconds}`, '-f', 'lavfi', '-i', `sine=frequency=440:duration=${seconds}`,
+      '-vf', `hue=h=${hue}`, '-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-shortest', '-movflags', '+faststart', path);
+    ffmpeg('-i', path, '-frames:v', '1', '-q:v', '3', path.replace(/mp4$/, 'jpg'));
+  }
+  for (const [index, name] of IMAGES.entries()) {
+    const path = join(MEDIA, name);
+    const still = name.endsWith('.avif') ? ['-c:v', 'libaom-av1', '-still-picture', '1', '-cpu-used', '8', '-pix_fmt', 'yuv420p'] : [];
+    if (!existsSync(path)) ffmpeg('-f', 'lavfi', '-i', 'testsrc2=size=1920x1080:rate=1', '-vf', `hue=h=${45 + index * 90}:s=2`, '-frames:v', '1', ...still, path);
+  }
+}
+
+let building = Promise.resolve();
+/** Një nga një: konfigurimi i Vite-s e lexon track-un dhe adresën nga mjedisi i procesit. */
+function buildPlayer(track, apiBaseUrl, outDir) {
+  building = building.then(async () => {
+    Object.assign(process.env, { TRACK: track, API_BASE_URL: apiBaseUrl });
+    await build({ root: ROOT, configFile: join(ROOT, 'vite.config.ts'), logLevel: 'error', build: { outDir, emptyOutDir: true } });
+  });
+  return building;
+}
+
+let pageScript;
+function bundlePageScript() {
+  pageScript ??= build({
+    root: ROOT, configFile: false, logLevel: 'error',
+    build: { write: false, minify: false, target: 'esnext', lib: { entry: join(ROOT, 'tools/simulate/page.ts'), formats: ['iife'], name: 'simulatorPage' } },
+  }).then(([bundle]) => bundle.output[0].code);
+  return pageScript;
+}
+
+/** Një TV i simuluar: disku dhe profili i shfletuesit mbeten mes nisjeve, si te pajisja. */
+async function createTv(name, track, content) {
+  const dir = join(OUT, name);
+  rmSync(dir, { recursive: true, force: true });
+  mkdirSync(dir, { recursive: true });
+  const platform = await startPlatform(MEDIA, content);
+  const device = await startDevice(join(dir, 'disku'));
+  await buildPlayer(track, `${platform.url}/api/v1/`, join(dir, 'app'));
+  const zones = content.zones.length;
+  const script = `var __SIMULATOR__ = ${JSON.stringify({ disk: device.url, root: device.root, zones })};\n${await bundlePageScript()}`;
+  /** Mostrat e çdo nisjeje, më vete: një luajtje e prerë nga rryma nuk raportohet, dhe ashtu duhet. */
+  const boots = [];
+  const lines = [];
+  let page = null;
+
+  const collect = async () => {
+    boots.at(-1).push(...(await page.evaluate('simulator.take()')));
+  };
+  const tv = {
+    name, platform, device, boots, lines, zones, content,
+    samples: () => boots.at(-1),
+    powerOn: async () => {
+      boots.push([]);
+      const log = (line) => lines.push(`${new Date().toISOString().slice(11, 23)} ${line}`);
+      page = await openPage({ chrome, page: join(dir, 'app', 'index.html'), script, profile: join(dir, 'profili'), log });
+    },
+    powerOff: async () => {
+      device.cutPower();
+      await page.kill();
+    },
+    watch: async (ms) => {
+      for (const end = Date.now() + ms; Date.now() < end; ) {
+        await sleep(Math.min(500, Math.max(1, end - Date.now())));
+        await collect();
+      }
+    },
+    until: async (what, condition, ms) => {
+      for (const end = Date.now() + ms; ; await sleep(100)) {
+        await collect();
+        if (condition()) return;
+        if (Date.now() > end) throw new Error(`${name}: ${what} nuk ndodhi për ${ms / 1000} s. Log-u:\n  ${lines.slice(-15).join('\n  ')}`);
+      }
+    },
+    /** Çdo zonë shfaq përmbajtje. Figura e një zone që pret dekoderin është po ashtu përmbajtje e saj. */
+    playing: () => boots.at(-1).at(-1)?.zones.every((seen) => seen.paints === 'video' || seen.paints === 'image') ?? false,
+    /** Home: platforma e fsheh faqen, e ndal videon pa e pyetur dhe ia ndal JavaScript-in. */
+    home: async () => {
+      await collect();
+      const { targetId } = await page.send('Target.createTarget', { url: 'about:blank' });
+      await page.evaluate('document.querySelectorAll("video").forEach((video) => video.pause())');
+      await page.send('Page.setWebLifecycleState', { state: 'frozen' });
+      return async () => {
+        await page.send('Page.setWebLifecycleState', { state: 'active' });
+        await page.send('Target.activateTarget', { targetId: page.tab });
+        await page.send('Target.closeTarget', { targetId });
+      };
+    },
+    screenshot: async () => {
+      const { data } = await page.send('Page.captureScreenshot', { format: 'png' });
+      writeFileSync(join(dir, 'ekrani.png'), Buffer.from(data, 'base64'));
+    },
+    /** Luajtjet e raportuara: ato që mori platforma, dhe ato që ende presin në diskun e pajisjes. */
+    plays: () => {
+      const queue = 'wgt-private/outbox/proof-of-play.json';
+      return [...platform.seen.plays, ...(device.has(queue) ? device.read(queue).entries : [])];
+    },
+    close: async () => {
+      await page?.kill();
+      writeFileSync(join(dir, 'player.log'), lines.join('\n'));
+      platform.close();
+      device.close();
+    },
+  };
+  return tv;
+}
+
+/** Artikujt që përfaqëson një burim te një zonë, sipas manifestit që mori player-i. */
+function itemsOf(tv) {
+  const manifest = manifestOf(tv.content, tv.platform.locate, tv.platform.url);
+  const [campaign] = manifest.campaigns;
+  const keyOf = (src) => (src.startsWith('file:') ? basename(src) : Object.keys(manifest.assets).find((key) => manifest.assets[key].url === src));
+  return (zone, src) => {
+    const key = keyOf(src);
+    if (key === undefined) return []; // posteri i një videoje: figurë, jo artikull
+    const items = campaign.zones[zone].items;
+    return key === campaign.composite?.assetKey ? [items[0].playlistItemId] : items.filter((item) => item.assetKey === key).map((item) => item.playlistItemId);
+  };
+}
+
+const problem = (failed, text) => (failed ? [text] : []);
+
+/** Zona që pret radhën e dekoderit e raporton vetë pritjen (LG-026): paralajmërim, jo dështim. */
+const isWaitingForDecoder = (error) => error.errorCode === 'DECODER_BUDGET_DENIED';
+
+/** Çfarë nuk duhet të ndodhë kurrë gjatë luajtjes, për çdo nisje. */
+function playbackProblems(tv, allSamples = tv.samples()) {
+  const boot = fromFirstPaint(allSamples);
+  const broken = [...new Set(boot.flatMap((sample) => sample.broken))];
+  const zones = Array.from({ length: tv.zones }, (_, zone) => zoneReport(boot, zone));
+  const inBoot = (play) => Date.parse(play.playedAt) <= (boot.at(-1)?.t ?? 0);
+  const plays = comparePlays(boot, tv.plays().filter(inBoot), itemsOf(tv), tv.zones);
+  const decoders = Math.max(0, ...boot.map((sample) => sample.decoders));
+  return {
+    zones,
+    plays: { reported: plays.reported, phantom: plays.phantom.length, missing: plays.missing.length },
+    decoders,
+    problems: [
+      ...zones.flatMap((zone, index) => [
+        ...problem(zone.black.count > 0, `zona ${index}: ${zone.black.count} dritare të zeza, më e gjata ${zone.black.longestMs} ms`),
+        ...problem(zone.frozen.count > 0, `zona ${index}: ${zone.frozen.count} ngrirje, më e gjata ${zone.frozen.longestMs} ms`),
+      ]),
+      ...problem(plays.phantom.length > 0, `proof-of-play: ${plays.phantom.length} luajtje që ekrani nuk i pa: ${JSON.stringify(plays.phantom[0])}`),
+      ...problem(plays.missing.length > 0, `proof-of-play: ${plays.missing.length} shfaqje pa raport: ${JSON.stringify(plays.missing[0])}`),
+      ...problem(decoders > 1, `${decoders} video njëherësh, me buxhet 1`),
+      ...problem(broken.length > 0, `imazh i prishur në ekran: ${broken.map((src) => basename(src)).join(', ')}`),
+      ...tv.platform.seen.errors.filter((error) => !isWaitingForDecoder(error)).map((error) => `gabim luajtjeje: ${error.errorCode} — ${error.message}`),
+      ...tv.lines.filter((line) => line.includes('GABIM NË FAQE')),
+    ],
+  };
+}
+
+/** Luajtje e pandërprerë, nga çasti kur çdo zonë ka përmbajtje. */
+const playback = (track, content) => async (name, { seconds }) => {
+  const tv = await createTv(name, track, content);
+  try {
+    await tv.powerOn();
+    const started = Date.now();
+    await tv.until('luajtja e parë', tv.playing, 40_000);
+    const firstContentMs = Date.now() - started;
+    tv.samples().length = 0;
+    await tv.watch(seconds * 1000);
+    await tv.screenshot();
+    return { firstContentMs, ...playbackProblems(tv) };
+  } finally {
+    await tv.close();
+  }
+};
+
+/** Pa rrjet: dy nisje nga disku, pastaj rrjeti kthehet dhe çdo luajtje mbërrin një herë të vetme. */
+async function offline(name) {
+  const tv = await createTv(name, 'signage', ZONES);
+  try {
+    await tv.powerOn();
+    await tv.until('luajtja e parë', tv.playing, 40_000);
+    await tv.watch(14_000);
+    tv.platform.networkDown();
+    const starts = [];
+    for (let boot = 0; boot < 2; boot += 1) {
+      await tv.powerOff();
+      const at = Date.now();
+      await tv.powerOn();
+      await tv.until('luajtja pa rrjet', tv.playing, 20_000);
+      starts.push(Date.now() - at);
+      await tv.watch(16_000);
+    }
+    const waiting = tv.plays().length - tv.platform.seen.plays.length;
+    await tv.platform.networkUp();
+    // Laku i sinkronizimit punon një herë në minutë.
+    await tv.until('dërgimi pas kthimit të rrjetit', () => tv.platform.seen.plays.length >= waiting, 75_000);
+    await tv.watch(1_000);
+    const perBoot = tv.boots.map((boot) => playbackProblems(tv, boot));
+    return {
+      startsMs: starts,
+      waiting,
+      arrived: tv.platform.seen.plays.length,
+      enrollments: tv.platform.seen.enrollments.length,
+      problems: [
+        ...new Set(perBoot.flatMap((report) => report.problems)),
+        ...problem(waiting === 0, 'asnjë luajtje nuk u ruajt pa rrjet: prova nuk provoi asgjë'),
+        ...problem(tv.platform.seen.rejectedPlays > 0, `${tv.platform.seen.rejectedPlays} luajtje u dërguan dy herë`),
+        ...problem(tv.platform.seen.enrollments.length !== 1, `${tv.platform.seen.enrollments.length} çiftime në vend të një`),
+      ],
+    };
+  } finally {
+    await tv.close();
+  }
+}
+
+/** Rryma ikën në çaste të rastit, ndërsa fushata ndryshon në çdo nisje dhe shkarkimi është i ngadaltë. */
+async function powerCuts(name, { cuts }) {
+  const tv = await createTv(name, 'signage', ZONES);
+  const original = readFileSync(join(MEDIA, 'reklama-a.mp4'));
+  const variants = join(OUT, name, 'media');
+  mkdirSync(variants);
+  let seed = 20261218;
+  const random = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+  try {
+    tv.platform.slowDownloads(3_000_000);
+    const times = [];
+    for (let cut = 0; cut <= cuts; cut += 1) {
+      tv.platform.publish(variantOf(original, cut, variants));
+      await tv.powerOn();
+      if (cut === cuts) break;
+      times.push(Math.round(100 + random() * 7_000));
+      await sleep(times.at(-1));
+      await tv.powerOff();
+    }
+    const last = createHash('sha256').update(readFileSync(join(variants, 'reklama-a.mp4'))).digest('hex');
+    await tv.until('fushata e fundit', () => tv.playing() && tv.samples().at(-1).zones[0].src.endsWith(last), 60_000);
+    const files = tv.device.files();
+    const left = files.filter((path) => path.includes('.part') || path.startsWith('wgt-private/staging/'));
+    const broken = files.filter((path) => /\/blobs\/[a-f0-9]{64}$/.test(path)).filter((path) => {
+      return createHash('sha256').update(readFileSync(join(tv.device.root, path))).digest('hex') !== basename(path);
+    });
+    return {
+      cuts: times.length,
+      finished: tv.lines.filter((line) => line.includes('u krye shkrimi')).length,
+      dropped: tv.lines.filter((line) => line.includes('u fshi shkarkimi')).length,
+      enrollments: tv.platform.seen.enrollments.length,
+      problems: [
+        ...problem(left.length > 0, `mbetje në disk: ${left.join(', ')}`),
+        ...problem(broken.length > 0, `blob-e të prishura: ${broken.join(', ')}`),
+        ...problem(tv.platform.seen.enrollments.length !== 1, `${tv.platform.seen.enrollments.length} çiftime në vend të një`),
+        ...tv.lines.filter((line) => line.includes('GABIM NË FAQE')),
+      ],
+    };
+  } finally {
+    await tv.close();
+  }
+}
+
+/** E njëjta video me një kuti `free` në fund: luan njësoj, por hash-i është i ri dhe shkarkohet përsëri. */
+function variantOf(original, number, directory) {
+  const box = Buffer.alloc(16);
+  box.writeUInt32BE(16, 0);
+  box.write('free', 4);
+  box.writeUInt32BE(number, 12);
+  writeFileSync(join(directory, 'reklama-a.mp4'), Buffer.concat([original, box]));
+  return directory;
+}
+
+/** Home në mes të një videoje 20-sekondëshe, me platformën që e lë të ndalur, dhe kthimi pas 5 sekondash. */
+async function homeAndBack(name) {
+  const tv = await createTv(name, 'signage', LONG);
+  try {
+    await tv.powerOn();
+    await tv.until('videoja', () => tv.samples().at(-1)?.zones[0].paints === 'video' && tv.samples().at(-1).zones[0].time > 3, 60_000);
+    const back = await tv.home();
+    const stoppedAt = tv.samples().at(-1).zones[0].time;
+    await sleep(5_000);
+    const returned = Date.now();
+    await back();
+    const moved = () => tv.samples().find((sample) => sample.t >= returned && (sample.zones[0].time ?? 0) > stoppedAt + 0.5);
+    await tv.until('rinisja e videos', moved, 45_000);
+    return {
+      resumedMs: moved().t - 500 - returned,
+      problems: problem(moved().t - returned > 2_000, `videoja qëndroi e ngrirë ${moved().t - returned} ms pas kthimit`),
+    };
+  } finally {
+    await tv.close();
+  }
+}
+
+const SCENARIOS = {
+  'ekran-i-plote': playback('signage', FULL),
+  zona: playback('signage', ZONES),
+  'zona-tv': playback('tv', ZONES),
+  'video-me-radhe': playback('signage', VIDEO_ZONES),
+  'video-e-perbere': playback('signage', COMPOSITE),
+  'pa-rrjet': offline,
+  rryma: powerCuts,
+  kthimi: homeAndBack,
+};
+
+const { values, positionals } = parseArgs({
+  allowPositionals: true,
+  options: { seconds: { type: 'string', default: '60' }, cuts: { type: 'string', default: '15' } },
+});
+const unknown = positionals.filter((name) => !(name in SCENARIOS));
+const chrome = findChrome();
+if (unknown.length > 0 || !chrome) {
+  console.error(unknown.length > 0 ? `Prova të panjohura: ${unknown.join(', ')}. Ekzistojnë: ${Object.keys(SCENARIOS).join(', ')}` : 'Nuk u gjet Chromium. Jep rrugën me CHROME=…');
+  process.exit(2);
+}
+ensureMedia();
+const wanted = positionals.length > 0 ? positionals : Object.keys(SCENARIOS);
+const options = { seconds: Number(values.seconds), cuts: Number(values.cuts) };
+const results = await Promise.all(
+  wanted.map(async (name) => {
+    try {
+      return [name, await SCENARIOS[name](name, options)];
+    } catch (error) {
+      return [name, { problems: [String(error?.stack ?? error)] }];
+    }
+  }),
+);
+for (const [name, { problems, zones, ...numbers }] of results) {
+  console.log(`\n${problems.length === 0 ? '✓' : '✗'} ${name}  ${JSON.stringify(numbers)}`);
+  zones?.forEach((zone, index) => {
+    console.log(`    zona ${index}: video ${zone.video} % · imazh ${zone.image} % · sfond ${zone.background} % (më i gjati ${zone.longestBackgroundMs} ms) · e zezë ${zone.black.count} · ngrirje ${zone.frozen.count}`);
+  });
+  for (const text of problems) console.log(`    ! ${text}`);
+}
+writeFileSync(join(OUT, 'raporti.json'), JSON.stringify(Object.fromEntries(results), null, 2));
+process.exit(results.every(([, { problems }]) => problems.length === 0) ? 0 : 1);

@@ -93,7 +93,8 @@ E njëjta tabelë vlen për TV dhe Signage (Samsung, «Web Engine Specifications
   dështon **[zyrtar]**. Prandaj certifikata e autorit ruhet si `keystore`-i i Android-it: jashtë git-it,
   me kopje rezervë.
 - Lloji i pajisjes te profili: **Samsung**, jo «Tizen». Privilegji i distributorit për Custom App në
-  panel: **Partner** **[i tretë]**. Si merret një llogari partneri Samsung: `UNRESOLVED`, te SAM-001.
+  panel: **Partner** **[i tretë]**. Niveli Partner jepet
+  me ri-firmosje te TV Seller Office, vetëm për shitësit partnerë **[zyrtar]**: hapat te SAM-001.
 - Sa DUID mban një certifikatë distributori dhe sa zgjat ajo: `UNRESOLVED`.
 
 ## Instalimi dhe nisja

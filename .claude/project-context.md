@@ -2,20 +2,24 @@
 
 The operational index: what is done, what is measured, what is blocked. Newest first.
 
+**Pin-i te `b03fcf7` i LG-së; rruga e partnerit dhe udhëzuesi i panelit** (2026-12-19, dega `sam-016-puna-pa-tv`).
+- LG-041 (orë monotonike) dhe LG-042 (karantinë me kufi) mbyllin të dyja gjetjet e bërthamës të bëra këtu. Prova e re
+  `npm run simulate -- ora` bie me bërthamën e vjetër.
+- Rruga e partnerit: ri-firmosje te TV Seller Office, vetëm për shitësit partnerë; kërkesën e bën pronari (SAM-001).
+- `docs/runbook-instalimi-panel.md` (DRAFT) për panelin.
+
 **SAM-007 simulatori, SAM-020 DONE, SAM-019 IN_PROGRESS** (2026-12-19, dega `sam-016-puna-pa-tv`).
 - `npm run simulate`: player-i i ndërtuar në Chromium të vërtetë, me `tizen` të rremë mbi disk të vërtetë. Tetë
   prova: zona, pa rrjet, ndërprerje rryme, Home. Nuk provon asgjë për TV-në.
 - Gjeti menjëherë SAM-020: vula e markës nuk ishte në paketë (`public/` i LG-së jashtë pin-it dhe build-it).
 - SAM-019: pas Home, videoja që platforma e la të ndalur rinis vetë.
 - Matësi i SAM-002 provonte vetëm `.mp4`; player-i ruan `<sha256>` pa prapashtesë. Tani provohet forma e player-it.
-- **Gjetje për bërthamën (LG):** luajtja gjatë gjumit të faqes raportohet pa kufi (`tasks/P4/SAM-009.md`).
 
 **SAM-018 DONE** (2026-12-18, dega `sam-016-puna-pa-tv`). Rryma që ikën nuk humb shkrime dhe nuk lë mbetje.
 - Nisja mbyll çfarë mbeti te `staging/` dhe fshin shkarkimet e papërfunduara. Një lexim pret shkrimin në rrugë
   të të njëjtit skedar. Player-i nuk varet më nga fakti nëse `moveFile` është atomik.
 - Prova e fotografon diskun pas çdo hapi dhe rindez nga secila foto; 18 prova negative.
-- **Gjetje për bërthamën (LG), pa u prekur këtu:** `cache.quarantine` nuk ka kufi. Një manifest që nuk lexohet
-  vjen sërish në çdo sinkronizim (60 s), sepse `etag` nuk ruhet, dhe çdo herë krijon një skedar të ri.
+- Gjetja për bërthamën, `cache.quarantine` pa kufi, u mbyll te LG-042.
 
 **SAM-017 DONE** (2026-12-18, dega `sam-016-puna-pa-tv`). Një video e prishur në mes pranohej.
 - Adapteri nuk jepte `digest`, ndaj bërthama kontrollonte vetëm madhësinë dhe 16 bajtët e parë. Tani sha256

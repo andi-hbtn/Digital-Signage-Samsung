@@ -34,7 +34,7 @@ Hapet nga **Certificate Manager**, me njërën nga këto:
 - Tizen Studio.
 
 1. **Create** → lloji **Samsung**, jo «Tizen». Me «Tizen», TV-ja e refuzon me «invalid certificate
-   chain» **[i tretë]**.
+   chain» **[i tretë]**. Për më tepër, certifikata «Tizen» e CLI-së skadon më 2027-01-01 (e matur te SAM-001).
 2. Pajisja: **TV**.
 3. **Certifikata e autorit:** emri, një fjalëkalim i fortë, dhe hyrja me llogarinë e hapit 1.
 4. **Certifikata e distributorit:**
@@ -49,6 +49,15 @@ Hapet nga **Certificate Manager**, me njërën nga këto:
 - Ruaj dosjen e certifikatave (zakonisht `~/SamsungCertificate/absignage/`) dhe fjalëkalimin në dy
   vende jashtë këtij laptopi.
 - **Kurrë në git.** `.gitignore` e kësaj depoje i refuzon `certs/` dhe `*.p12`.
+
+**Shëno autorin një herë.** Paketimi i parë i player-it me certifikatën e vërtetë (`npm run package:tv`) e shkruan komandën:
+
+```bash
+echo <gjurma> > config/author-certificate.sha256
+```
+
+Gjurma është publike dhe bëhet commit. Pas saj, një paketë e firmosur me një certifikatë tjetër refuzohet para se të
+arrijë te ndonjë ekran. Mos e shëno për një certifikatë prove.
 
 ## 5. Prova që gjithçka punon
 

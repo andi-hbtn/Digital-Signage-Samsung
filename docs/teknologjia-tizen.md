@@ -74,7 +74,8 @@ E njëjta tabelë vlen për TV dhe Signage (Samsung, «Web Engine Specifications
 - **TV Extension Image 10.0.0** (2026-02-26): emulatori Tizen 10.0, imazh 64-bit, Chromium M130.
 - **Tizen CLI**: `tizen package -t wgt -s <profil> -- <dosja>`, `tizen install -n <app.wgt> -s <ip>:26101`,
   `tizen run -p <appId> -s <ip>:26101`. Instalohet nga VS Code me komandën «Tizen: Install Tizen CLI».
-  Instalimi në Linux pa VS Code: `UNRESOLVED`, provohet te SAM-001.
+  Në Linux instalohet edhe pa VS Code dhe pa `sudo`: CLI 2.5.25, `sdb` 4.2.25 (SAM-001, 2026-12-19). `tizen package` nuk i
+  ndryshon skedarët e paketës.
 - **`sdb`**: lidhja me TV-në te porta **26101**.
 - **Tizen Studio**: sipas një blogu të gushtit 2026 **[i tretë]** është «deprecated» nga Platform 10 /
   SDK 6.5. Faqja e CLI-së te Samsung-u ende supozon Tizen Studio. Nuk ndërtojmë mbi të.

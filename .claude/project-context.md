@@ -2,6 +2,12 @@
 
 The operational index: what is done, what is measured, what is blocked. Newest first.
 
+**SAM-001: CLI-ja, paketa e parë dhe roja e autorit** (2026-12-20, dega `sam-016-puna-pa-tv`). 3 nga 5 kritere.
+- Tizen CLI 2.5.25 dhe `sdb` 4.2.25 te `~/tizen-studio`. `tizen package` nuk i ndryshon skedarët tanë.
+- `package.mjs` pranonte çdo autor. Tani krahason me `config/author-certificate.sha256`, që shënohet pas firmës së parë
+  të vërtetë dhe ende nuk ekziston.
+- Emulatori zyrtar Tizen 10 (1 GB) pret lejen e pronarit. Do provonte API-të e vërteta para se të ketë TV.
+
 **Pin-i te `2b46a92` i LG-së; pesë prova të reja te simulatori** (2026-12-19, dega `sam-016-puna-pa-tv`).
 - Simulatori ka 14 prova. Platforma e tij i kontrollon luajtjet si serveri i vërtetë dhe bie kur refuzohet një luajtje.
 - Pesë të rejat (`orari`, `sesioni`, `pezullimi`, `leja`, `motor-i-vjeter`) dështojnë me bërthamën e vjetër dhe kalojnë me
@@ -111,7 +117,7 @@ pa kontratë të re; rekomanduar) ose B (raport pas nisjes, kontratë + LG + ser
   `sdb`). Porta: 33/33 teste, dy build-et, Chromium 53 + `config.xml`.
 - Provat negative: pin-i rrëzohet nga një ndryshim i bërthamës; rregulli i kufirit i hequr rrëzon 3 teste.
 - Gabim i kapur nga testet: `{{VERSION}}` te komenti i `config.xml` bënte që atributi të mbetej pa vulë.
-- Mbetet nga ky task: paketimi i parë i vërtetë, kur CLI-ja dhe certifikata e SAM-001 ekzistojnë.
+- Paketimi i parë i vërtetë u bë më 2026-12-19 (SAM-001).
 
 **SAM-001 IN_PROGRESS** (2026-12-17).
 - `main` është dega default, me vendim të pronarit. Çdo task merr degën e vet.

@@ -63,7 +63,7 @@ npm run check:syntax      # LG's Chromium 53 gate + config.xml + every file the 
 npm run simulate          # the built player in real Chromium over a disk-backed fake Tizen: zones, offline,
                           # power cuts, Home, the clock, schedules, suspension, an engine without
                           # post-Chromium-53 features. 14 scenarios, ~2 min, needs ffmpeg + Chromium; not in the gate, proves no TV
-API_BASE_URL=https://… npm run package:tv   # tizen package -t wgt -s absignage, then verify the .wgt
+API_BASE_URL=https://… npm run package:tv   # tizen package -t wgt -s absignage, then verify the .wgt and its author
 npm run sssp-config       # sssp_config.xml next to build/wgt-signage/ABSignage.wgt: <ver>, <size>, sha256
 npm run install:tv -- --target <ip>[:26101]  # sdb connect + tizen install + tizen run
 
@@ -92,7 +92,8 @@ The full list is `.claude/rules.md`.
 - **Never `git add -A` or `git add .`.** Stage explicit paths. Run `git status --short | grep '^ D'`
   before every commit.
 - **`certs/` and `*.p12` are never committed.** The author certificate cannot be replaced: every update
-  must be signed with it.
+  must be signed with it. Its public fingerprint goes in `config/author-certificate.sha256` after the first
+  real signing; `package.mjs` then refuses any other author. Never record a throwaway certificate there.
 - The core is changed only in the LG repository, behind LG's gate. Never copy or patch it here.
 - An unmeasured platform number is `UNRESOLVED`. `maxConcurrentVideos` stays at 1 until a named model
   and firmware prove otherwise.

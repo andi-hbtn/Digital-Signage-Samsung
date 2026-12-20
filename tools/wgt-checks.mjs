@@ -9,6 +9,7 @@
  * Çdo funksion kthen një listë problemesh, jo `process.exit`, që testet të provojnë edhe rrugën e
  * dështimit pa nisur procese.
  */
+import { X509Certificate } from 'node:crypto';
 import { crc32, inflateRawSync } from 'node:zlib';
 
 /** ID-ja e paketës: 10 shenja alfanumerike — rregull i Tizen-it, i pandryshueshëm pas instalimit. */
@@ -130,6 +131,51 @@ export function checkBundledAssets(names, texts) {
       .filter((name) => !present.has(name))
       .map((name) => `${file} kërkon «./${name}», që nuk është në paketë`);
   });
+}
+
+/** Gjurma publike e certifikatës sonë të autorit: shënohet një herë, pas firmës së parë të vërtetë. Nuk është sekret. */
+export const AUTHOR_FILE = 'config/author-certificate.sha256';
+
+/**
+ * Autori që firmosi paketën, nga `author-signature.xml`; `null` kur certifikata mungon ose nuk lexohet.
+ *
+ * Firma mban zinxhirin e plotë. Autori është certifikata që nuk lëshoi asnjë tjetër: rendin e tyre askush nuk e premton.
+ */
+export function authorOf(signatureXml) {
+  let chain;
+  try {
+    chain = [...signatureXml.matchAll(/<X509Certificate>([^<]+)<\/X509Certificate>/g)]
+      .map((match) => new X509Certificate(Buffer.from(match[1], 'base64')));
+  } catch {
+    return null;
+  }
+  const author = chain.find((cert) => !chain.some((other) => other !== cert && other.checkIssued(cert)));
+  if (!author) return null;
+  return {
+    subject: author.subject.replace(/\n/g, ', '),
+    sha256: author.fingerprint256.replace(/:/g, '').toLowerCase(),
+    validTo: author.validTo,
+  };
+}
+
+/**
+ * A e firmosi paketën autori ynë? Tizen-i e refuzon përditësimin e firmosur me një certifikatë tjetër autori, ndaj
+ * një paketë e tillë, sapo të instalohet diku, e lë atë ekran pa rrugë përditësimi (SAM-001).
+ *
+ * `recorded`: përmbajtja e `AUTHOR_FILE`, ose `null` kur skedari nuk ekziston, pra para firmës së parë. Një skedar i
+ * dëmtuar është gabim, jo «ende pa u shënuar».
+ */
+export function checkAuthor(signatureXml, recorded) {
+  const author = authorOf(signatureXml);
+  if (!author) return ['author-signature.xml nuk mban një certifikatë autori që lexohet'];
+  if (recorded === null) return [];
+  const expected = /(?:^|[\s=])([0-9a-f]{64})\s*$/.exec(recorded.replace(/:/g, '').toLowerCase())?.[1];
+  if (!expected) return [`${AUTHOR_FILE} nuk mban një gjurmë sha256 me 64 shenja`];
+  if (author.sha256 === expected) return [];
+  return [
+    `e firmosi një autor tjetër: «${author.subject}», sha256 ${author.sha256}; i yni është ${expected}. ` +
+      'Asnjë ekran i instaluar nuk e pranon si përditësim. Zgjidh profilin e duhur me --profile',
+  ];
 }
 
 /** `sssp_config.xml` për instalimin si Custom App në panel (SAM-012). */

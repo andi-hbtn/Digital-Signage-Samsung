@@ -8,7 +8,7 @@
  *
  * Një keqlexim këtu kalon çdo test, sepse i remi e përsërit. SAM-016 gjeti një të tillë: `moveFile` merr
  * dosjen e mbërritjes, jo emrin e skedarit. Pas tij, çdo metodë u krahasua rresht për rresht me
- * referencën (2026-12-18).
+ * referencën (2026-12-18), dhe me përkufizimet zyrtare që sjell Tizen CLI-ja (2026-12-19, SAM-001).
  *
  * Çfarë mbetet `UNRESOLVED` derisa SAM-002 ta matë në një TV të vërtetë:
  * - a pranon `DownloadRequest` një destinacion nën `wgt-private/…`;

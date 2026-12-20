@@ -15,7 +15,7 @@ Rruga këtu është **TV-ja e zakonshme, me Developer Mode**. Paneli komercial (
 | Çfarë | Ku | Pse |
 | --- | --- | --- |
 | Llogaria, Developer Mode, DUID-i, profili `absignage` | `docs/runbook-certifikata-developer-mode.md`, hapat 1–4 | pa certifikatën me DUID-in e kësaj TV-je, instalimi refuzohet |
-| Tizen CLI dhe `sdb` | SAM-001 | `npm run package:tv` dhe `npm run install:tv` i thërrasin |
+| Tizen CLI dhe `sdb` | SAM-001, të instaluara te `~/tizen-studio` | `npm run package:tv` dhe `npm run install:tv` i thërrasin |
 | `npm ci` këtu **dhe** te `../Digital-Signage-LG` | README | porta lexon mjetet e LG-së |
 | Serveri me **TASK-903 të deploy-uar** | `../digital-signage` | pa të, serveri e refuzon një pajisje `TIZEN_TV` |
 | Adresa HTTPS e API-së | p.sh. `https://<serveri>/api/v1/` | vuloset në paketë në kohë ndërtimi |
@@ -46,7 +46,7 @@ npm run install:tv -- --target <ip-e-TV-së>                    # sdb connect �
 ```
 
 `package:tv` e verifikon `.wgt`-në që prodhoi, jo `dist-tv/`:
-- firmat;
+- firmat, dhe që autori është i yni (`config/author-certificate.sha256`);
 - `config.xml` kundrejt `package.json`;
 - dyshemenë Chromium 53;
 - që adresa e API-së **nuk** është `localhost` (LG-023).

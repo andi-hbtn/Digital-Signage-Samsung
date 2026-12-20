@@ -3,8 +3,11 @@
  * Paketimi i `.wgt`-së për një track, pastaj **verifikimi i `.wgt`-së**, jo i `dist-*`.
  *
  * Pse verifikohet arkivi dhe jo dosja: te LG-ja `ares-package` e ri-minifikonte JS-in (LG-020), pra
- * porta lexonte një skedar që nuk ekzekutohej. Nëse `tizen package` e bën të njëjtën gjë është
- * `UNRESOLVED`; kontrolli mbi arkivin e vërtetë e bën pyetjen të parëndësishme.
+ * porta lexonte një skedar që nuk ekzekutohej. `tizen package` i Tizen CLI 2.5.25 nuk e bën: të katër skedarët
+ * tanë dalin bajt për bajt të njëjtë brenda `.wgt`-së (SAM-001, 2026-12-19). Kontrolli mbetet mbi arkivin, sepse
+ * një version tjetër i CLI-së mund të sillet ndryshe.
+ *
+ * Kontrollohet edhe **kush** e firmosi (`AUTHOR_FILE`): certifikata e autorit nuk zëvendësohet dot.
  *
  * Dështimi e riemërton paketën `.wgt.rejected`: një skedar i refuzuar nuk duhet të duket gati.
  *
@@ -15,7 +18,7 @@ import { cpSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSy
 import { join, resolve } from 'node:path';
 import { loadLgFloor } from './lg-floor.mjs';
 import { run, tizenCli } from './tizen-cli.mjs';
-import { WIDGET_NAME, checkBundledAssets, checkConfigXml, readZip } from './wgt-checks.mjs';
+import { AUTHOR_FILE, WIDGET_NAME, authorOf, checkAuthor, checkBundledAssets, checkConfigXml, readZip } from './wgt-checks.mjs';
 
 const track = process.argv[2];
 if (track !== 'signage' && track !== 'tv') {
@@ -52,6 +55,7 @@ if (!existsSync(wgt)) {
 
 const { checkApiBaseUrl, checkEntryHtml, checkJsAtFloor } = await loadLgFloor();
 const expected = process.env.APP_VERSION ?? JSON.parse(readFileSync('package.json', 'utf8')).version;
+const recordedAuthor = existsSync(AUTHOR_FILE) ? readFileSync(AUTHOR_FILE, 'utf8') : null;
 const zip = readZip(readFileSync(wgt));
 let failures = 0;
 if (!zip.ok) {
@@ -62,6 +66,12 @@ if (!zip.ok) {
   for (const required of ['config.xml', 'index.html', 'author-signature.xml', 'signature1.xml']) {
     if (!zip.entries.has(required)) {
       console.error(`✗ WGT:${required} mungon${required.includes('signature') ? ' — paketa nuk është firmosur' : ''}`);
+      failures += 1;
+    }
+  }
+  if (zip.entries.has('author-signature.xml')) {
+    for (const problem of checkAuthor(text('author-signature.xml'), recordedAuthor)) {
+      console.error(`✗ WGT: ${problem}`);
       failures += 1;
     }
   }
@@ -95,3 +105,11 @@ if (failures > 0) {
 }
 const sha256 = createHash('sha256').update(readFileSync(wgt)).digest('hex');
 console.log(`\n✓ ${wgt}\n  version ${expected} · ${statSync(wgt).size} bajt · sha256 ${sha256}`);
+const author = authorOf(zip.entries.get('author-signature.xml').toString('utf8'));
+console.log(`  autori: ${author.subject} · skadon ${author.validTo}`);
+if (recordedAuthor === null) {
+  console.log(
+    '\n⚠ Autori nuk është shënuar ende, ndaj një certifikatë e gabuar nuk do kapej. Nëse kjo është certifikata e\n' +
+      `  vërtetë e pronarit, shënoje një herë dhe bëje commit:\n  echo ${author.sha256} > ${AUTHOR_FILE}`,
+  );
+}

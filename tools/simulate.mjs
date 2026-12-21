@@ -612,7 +612,7 @@ async function morning(name) {
         ...problem(wakeMs > 2_000, `pas kthimit të lidhjes, videoja lëvizi për ${wakeMs} ms`),
         ...problem(tried === 0, 'asnjë media nuk dështoi pa rrjet: prova nuk provoi asgjë'),
         ...problem(tried > 40, `${tried} prova në 20 s pa rrjet`),
-        ...problem(!text.includes('Përmbajtja nuk po hapet'), 'pas 20 s pa rrjet, ekrani nuk thotë pse është bosh'),
+        ...silent(text),
         ...black(dark, 'nisja pa rrjet'),
         ...written,
         ...problem(coldMs > 20_000, `pas kthimit të rrjetit, përmbajtja doli pas ${coldMs} ms`),
@@ -624,9 +624,15 @@ async function morning(name) {
   }
 }
 
+/** Vendimi «B» i pronarit (LG-015): pa përmbajtje, ekrani tregon markën dhe asnjë mesazh. */
+const silent = (text) => {
+  const words = text.split('ABSIGNAGE').join('').trim();
+  return problem(words !== '', `ekrani shkruan «${words}»: duhej vetëm marka`);
+};
+
 /**
  * Një imazh që motori nuk e hap dot, me rrjet dhe skedar të mirë: AVIF te Tizen 5.0–6.0. Zona ku ai është i vetmi pushon
- * dhe e thotë; të tjerat luajnë pa boshllëk; dhe askush nuk faturohet për të (LG-049, LG-050).
+ * në heshtje; të tjerat luajnë pa boshllëk; dhe askush nuk faturohet për të (LG-049, LG-050).
  */
 async function unknownFormat(name) {
   const content = {
@@ -652,7 +658,7 @@ async function unknownFormat(name) {
         ...problem(tried === 0, 'imazhi i panjohur nuk dështoi: prova nuk provoi asgjë'),
         ...problem(tried > 25, `${tried} prova të të njëjtit skedar në 45 s`),
         ...problem(billed > 0, `${billed} luajtje të raportuara për një imazh që askush nuk e pa`),
-        ...problem(!text.includes('Përmbajtja nuk po hapet'), 'zona me imazhin e panjohur nuk thotë pse është bosh'),
+        ...silent(text),
         ...repeatedErrors(tv),
         ...report.problems,
       ],

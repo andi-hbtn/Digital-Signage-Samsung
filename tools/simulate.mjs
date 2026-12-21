@@ -668,6 +668,54 @@ async function unknownFormat(name) {
   }
 }
 
+/**
+ * Një TV ndizet pa rrjet, dhe disku nuk përgjigjet te leximi i parë i çiftimit, i përmbajtjes dhe i radhës së luajtjeve
+ * (LG-056, LG-057). Një gabim i çastit nuk guxon të lexohet si «nuk ka»: pajisja do çiftohej nga e para, ekrani do rrinte
+ * bosh derisa të kthehej rrjeti, dhe luajtjet që prisnin do humbnin.
+ */
+async function busyDisk(name) {
+  const tv = await createTv(name, 'signage', ZONES);
+  const { seen } = tv.platform;
+  try {
+    await tv.powerOn();
+    await tv.until('luajtja e parë', tv.playing, 40_000);
+    await tv.watch(14_000);
+    tv.platform.networkDown();
+    await tv.powerOff();
+    const waiting = tv.plays().slice(seen.plays.length).map((play) => play.occurrenceId);
+
+    tv.device.failNextRead('state/activation.json', 'manifest/active.json', 'outbox/proof-of-play.json');
+    const at = Date.now();
+    await tv.powerOn();
+    // Pa çiftimin asgjë nuk nis: ekrani e thotë, dhe app-i provon vetë pas një minute.
+    await tv.until('mesazhi i nisjes', async () => (await tv.screen()).text.includes('Provohet sërish'), 10_000);
+    await tv.until('luajtja pas leximeve të dështuara', tv.playing, 90_000);
+    const startMs = Date.now() - at;
+    tv.samples().length = 0;
+    // Dhe një herë te sinkronizimi i parë pas kthimit të rrjetit, ndërsa ekrani luan.
+    tv.device.failNextRead('manifest/active.json');
+    await tv.platform.networkUp();
+    const lost = () => waiting.filter((id) => !seen.plays.some((play) => play.occurrenceId === id));
+    await tv.until('dërgimi i luajtjeve që prisnin', () => lost().length === 0, 75_000);
+    await tv.watch(8_000);
+    const hidden = hiddenMs(tv.samples());
+    const report = playbackProblems(tv);
+    return {
+      startMs, waiting: waiting.length, enrollments: seen.enrollments.length, hiddenMs: hidden, ...report,
+      problems: [
+        ...problem(waiting.length === 0, 'asnjë luajtje nuk priste te radha: prova nuk provoi asgjë'),
+        ...problem(tv.device.stillBusy().length > 0, `player-i nuk e lexoi ${tv.device.stillBusy().join(', ')}`),
+        ...problem(seen.enrollments.length !== 1, `${seen.enrollments.length} çiftime në vend të një`),
+        ...problem(seen.rejectedPlays > 0, `${seen.rejectedPlays} luajtje u dërguan dy herë`),
+        ...problem(hidden > 0, `ekrani mbeti pa përmbajtje ${hidden} ms ndërsa sinkronizonte`),
+        ...report.problems,
+      ],
+    };
+  } finally {
+    await tv.close();
+  }
+}
+
 const SCENARIOS = {
   'ekran-i-plote': playback('signage', FULL),
   zona: playback('signage', ZONES),
@@ -686,6 +734,7 @@ const SCENARIOS = {
   'ekran-fhd': smallScreen,
   mengjesi: morning,
   'format-i-panjohur': unknownFormat,
+  disku: busyDisk,
 };
 
 const { values, positionals } = parseArgs({

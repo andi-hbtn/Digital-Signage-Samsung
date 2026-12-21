@@ -76,6 +76,18 @@ describe('sekretet Tizen — dy kopje, asnjë e vjetër', () => {
     expect(await build().secrets.read('enrollment-token')).toBe('dsg_abc');
   });
 
+  it('kur skedari nuk lexohet, pasqyra përgjigjet; pa të, leximi refuzon dhe nuk thotë «nuk ka» — SAM-022', async () => {
+    const { fake, keys, build } = rig();
+    await build().secrets.write('enrollment-token', 'dsg_abc');
+    fake.api.filesystem.openFile = () => {
+      throw { name: 'IOError', message: 'disku nuk përgjigjet' };
+    };
+    expect(await build().secrets.read('enrollment-token')).toBe('dsg_abc');
+
+    keys.values.clear();
+    await expect(build().secrets.read('enrollment-token')).rejects.toThrow('disku nuk përgjigjet');
+  });
+
   it('kur skedari nuk shkruhet, kopja e vjetër e tij fshihet — vlera e re fiton leximin', async () => {
     const { fake, keys, build } = rig();
     const platform = build();

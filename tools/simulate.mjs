@@ -612,7 +612,7 @@ async function morning(name) {
         ...problem(wakeMs > 2_000, `pas kthimit të lidhjes, videoja lëvizi për ${wakeMs} ms`),
         ...problem(tried === 0, 'asnjë media nuk dështoi pa rrjet: prova nuk provoi asgjë'),
         ...problem(tried > 40, `${tried} prova në 20 s pa rrjet`),
-        ...problem(!text.includes('Përmbajtja nuk po hapet'), 'pas 20 s pa rrjet, ekrani nuk thotë pse është bosh'),
+        ...silent(text),
         ...black(dark, 'nisja pa rrjet'),
         ...written,
         ...problem(coldMs > 20_000, `pas kthimit të rrjetit, përmbajtja doli pas ${coldMs} ms`),
@@ -624,9 +624,15 @@ async function morning(name) {
   }
 }
 
+/** Vendimi «B» i pronarit (LG-015): pa përmbajtje, ekrani tregon markën dhe asnjë mesazh. */
+const silent = (text) => {
+  const words = text.split('ABSIGNAGE').join('').trim();
+  return problem(words !== '', `ekrani shkruan «${words}»: duhej vetëm marka`);
+};
+
 /**
  * Një imazh që motori nuk e hap dot, me rrjet dhe skedar të mirë: AVIF te Tizen 5.0–6.0. Zona ku ai është i vetmi pushon
- * dhe e thotë; të tjerat luajnë pa boshllëk; dhe askush nuk faturohet për të (LG-049, LG-050).
+ * në heshtje; të tjerat luajnë pa boshllëk; dhe askush nuk faturohet për të (LG-049, LG-050).
  */
 async function unknownFormat(name) {
   const content = {
@@ -652,8 +658,56 @@ async function unknownFormat(name) {
         ...problem(tried === 0, 'imazhi i panjohur nuk dështoi: prova nuk provoi asgjë'),
         ...problem(tried > 25, `${tried} prova të të njëjtit skedar në 45 s`),
         ...problem(billed > 0, `${billed} luajtje të raportuara për një imazh që askush nuk e pa`),
-        ...problem(!text.includes('Përmbajtja nuk po hapet'), 'zona me imazhin e panjohur nuk thotë pse është bosh'),
+        ...silent(text),
         ...repeatedErrors(tv),
+        ...report.problems,
+      ],
+    };
+  } finally {
+    await tv.close();
+  }
+}
+
+/**
+ * Një TV ndizet pa rrjet, dhe disku nuk përgjigjet te leximi i parë i çiftimit, i përmbajtjes dhe i radhës së luajtjeve
+ * (LG-056, LG-057). Një gabim i çastit nuk guxon të lexohet si «nuk ka»: pajisja do çiftohej nga e para, ekrani do rrinte
+ * bosh derisa të kthehej rrjeti, dhe luajtjet që prisnin do humbnin.
+ */
+async function busyDisk(name) {
+  const tv = await createTv(name, 'signage', ZONES);
+  const { seen } = tv.platform;
+  try {
+    await tv.powerOn();
+    await tv.until('luajtja e parë', tv.playing, 40_000);
+    await tv.watch(14_000);
+    tv.platform.networkDown();
+    await tv.powerOff();
+    const waiting = tv.plays().slice(seen.plays.length).map((play) => play.occurrenceId);
+
+    tv.device.failNextRead('state/activation.json', 'manifest/active.json', 'outbox/proof-of-play.json');
+    const at = Date.now();
+    await tv.powerOn();
+    // Pa çiftimin asgjë nuk nis: ekrani e thotë, dhe app-i provon vetë pas një minute.
+    await tv.until('mesazhi i nisjes', async () => (await tv.screen()).text.includes('Provohet sërish'), 10_000);
+    await tv.until('luajtja pas leximeve të dështuara', tv.playing, 90_000);
+    const startMs = Date.now() - at;
+    tv.samples().length = 0;
+    // Dhe një herë te sinkronizimi i parë pas kthimit të rrjetit, ndërsa ekrani luan.
+    tv.device.failNextRead('manifest/active.json');
+    await tv.platform.networkUp();
+    const lost = () => waiting.filter((id) => !seen.plays.some((play) => play.occurrenceId === id));
+    await tv.until('dërgimi i luajtjeve që prisnin', () => lost().length === 0, 75_000);
+    await tv.watch(8_000);
+    const hidden = hiddenMs(tv.samples());
+    const report = playbackProblems(tv);
+    return {
+      startMs, waiting: waiting.length, enrollments: seen.enrollments.length, hiddenMs: hidden, ...report,
+      problems: [
+        ...problem(waiting.length === 0, 'asnjë luajtje nuk priste te radha: prova nuk provoi asgjë'),
+        ...problem(tv.device.stillBusy().length > 0, `player-i nuk e lexoi ${tv.device.stillBusy().join(', ')}`),
+        ...problem(seen.enrollments.length !== 1, `${seen.enrollments.length} çiftime në vend të një`),
+        ...problem(seen.rejectedPlays > 0, `${seen.rejectedPlays} luajtje u dërguan dy herë`),
+        ...problem(hidden > 0, `ekrani mbeti pa përmbajtje ${hidden} ms ndërsa sinkronizonte`),
         ...report.problems,
       ],
     };
@@ -680,6 +734,7 @@ const SCENARIOS = {
   'ekran-fhd': smallScreen,
   mengjesi: morning,
   'format-i-panjohur': unknownFormat,
+  disku: busyDisk,
 };
 
 const { values, positionals } = parseArgs({

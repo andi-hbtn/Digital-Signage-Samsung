@@ -34,7 +34,9 @@ const message = (error: unknown): string => (error instanceof Error ? error.mess
 /**
  * Një vlerë në dy kopje. Rregullat kanë një qëllim: **një vlerë e vjetër nuk fiton kurrë leximin.**
  *
- * - `read`: skedari, kur ekziston. Përndryshe pasqyra, dhe skedari rimbushet prej saj.
+ * - `read`: skedari, kur ekziston. Përndryshe pasqyra, dhe skedari rimbushet prej saj. Kur skedari nuk lexohet
+ *   dhe as pasqyra nuk e ka, refuzon: «nuk dihet» nuk është «nuk ka». Pa shenjën, një TV i çiftuar do regjistrohej
+ *   si i ri dhe do e humbte çiftimin (LG-056).
  * - `write`: skedari, pastaj pasqyra. Nëse skedari nuk shkruhet, kopja e tij e vjetër fshihet para
  *   se pasqyra të marrë vlerën e re. Nëse as fshirja nuk bëhet, `write` refuzon.
  * - `clear`: të dyja. Refuzon nëse njëra mbetet, sepse leximi i radhës do ta ringjallte.
@@ -65,19 +67,18 @@ export class MirroredValues {
 
   async read(key: string): Promise<string | null> {
     assertKey(key);
-    if (this.storage) {
-      const path = this.file(key);
-      try {
-        if (await this.storage.exists(path)) return await this.storage.readText(path);
-      } catch {
-        // Skedari nuk lexohet: pasqyra është rruga që mbetet.
-        return this.readMirror(key);
-      }
+    if (!this.storage) return this.readMirror(key);
+    const path = this.file(key);
+    try {
+      if (await this.storage.exists(path)) return await this.storage.readText(path);
+    } catch (error) {
       const mirrored = this.readMirror(key);
-      if (mirrored !== null) await this.storage.writeTextAtomic(path, mirrored).catch(() => undefined);
+      if (mirrored === null) throw error;
       return mirrored;
     }
-    return this.readMirror(key);
+    const mirrored = this.readMirror(key);
+    if (mirrored !== null) await this.storage.writeTextAtomic(path, mirrored).catch(() => undefined);
+    return mirrored;
   }
 
   async write(key: string, value: string): Promise<void> {
@@ -192,7 +193,7 @@ export interface TizenIdentitySources {
  */
 export async function tizenIdentity(sources: TizenIdentitySources): Promise<DeviceIdentity> {
   const { kind, tizen, webapis, values } = sources;
-  let deviceId = await values.read(DEVICE_ID_KEY).catch(() => null);
+  let deviceId = await values.read(DEVICE_ID_KEY);
   if (deviceId === null || !DEVICE_ID.test(deviceId)) {
     deviceId = `samsung-${randomUuid()}`;
     await values.write(DEVICE_ID_KEY, deviceId).catch((error: unknown) => {

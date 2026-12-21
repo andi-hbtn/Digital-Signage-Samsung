@@ -45,6 +45,8 @@ export async function startDevice(root) {
       return entry.isDirectory() ? [{ dir: path }, ...walk(path)] : [{ file: path }];
     });
   const running = new Set();
+  /** Skedarët që disku nuk i jep te leximi i radhës. */
+  const busy = new Set();
 
   async function download({ url, headers, directory, name }) {
     const cut = new AbortController();
@@ -77,6 +79,7 @@ export async function startDevice(root) {
           dirs: ['wgt-private', ...entries.flatMap((entry) => entry.dir ?? [])],
         });
       }
+      if (what === 'GET /disk/file' && busy.delete(path)) return reply(response, 503, 'disku është i zënë');
       if (what === 'GET /disk/file') return reply(response, 200, readFileSync(inside(path)));
       if (what === 'PUT /disk/file') writeFileSync(inside(path), await bodyOf(request));
       else if (what === 'DELETE /disk/file') rmSync(inside(path));
@@ -99,6 +102,9 @@ export async function startDevice(root) {
     files: () => walk('wgt-private').flatMap((entry) => entry.file ?? []),
     read: (path) => JSON.parse(readFileSync(inside(path), 'utf8')),
     has: (path) => existsSync(inside(path)),
+    /** Leximi i radhës i secilit prej tyre dështon, një herë. `stillBusy`: ata që player-i nuk i kërkoi. */
+    failNextRead: (...paths) => paths.forEach((path) => busy.add(`wgt-private/${path}`)),
+    stillBusy: () => [...busy],
     close: () => {
       server.closeAllConnections();
       server.close();

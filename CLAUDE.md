@@ -10,10 +10,11 @@ twice from one source, for two products:
 - commercial **Samsung Signage** displays, installed as a Custom App;
 - consumer **Samsung TV** sets, installed through Developer Mode.
 
-**State (2026-12-20):** the player is complete as far as a computer can prove it: build, pin, gate,
+**State (2026-12-21):** the player is complete as far as a computer can prove it: build, pin, gate,
 packaging and installation tools, one Tizen adapter (storage, identity, secrets, screen saver, clock),
 and a simulator that runs the built player in real Chromium over a disk-backed fake `tizen`. SAM-021
-reviewed all of it against Samsung's own pages. What the TV does is SAM-002's: its measurement app is
+reviewed all of it against Samsung's own pages; SAM-022 reviewed that review, and its rule stands: a read
+that failed is never «nothing there» (pairing, content and the play queue all depended on it). What the TV does is SAM-002's: its measurement app is
 written (`measure/sam002/`, plain ES5, eleven questions), but no TV has run it yet.
 The technology choice and its sources are `docs/teknologjia-tizen.md`. The decision is ADR-018, **accepted** on
 2026-12-17, now at `../digital-signage/docs/adr/ADR-018-samsung-tizen-player.md`.

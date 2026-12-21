@@ -2,6 +2,13 @@
 
 The operational index: what is done, what is measured, what is blocked. Newest first.
 
+**SAM-022 DONE: rishikimi i zgjidhjes dhe i kodit** (2026-12-21, dega `sam-022-rishikimi`). **8/22 task-e, 36,4 %.**
+- Te bërthama, te LG-ja: **LG-056** (një lexim i dështuar në nisje fshinte çiftimin), **LG-057** (një lexim i dështuar
+  zbrazte ekranin deri në 24 orë; radha harrohej kur disku heshte), **LG-055** (disku plot), **LG-054**, **LG-053**.
+- Këtu: një sekret që as skedari, as `localStorage` nuk e japin, refuzon. «Nuk dihet» nuk është «nuk ka».
+- Simulatori: 18 prova; `disku` nis pa rrjet me tri lexime të dështuara dhe bie mbi bërthamën e vjetër.
+- Pin-i te `bad125a`. 354/354, porta ✓.
+
 **SAM-021 DONE: rishikimi i plotë** (2026-12-20, dega `sam-021-rishikimi`). **7/21 task-e, 33,3 %.**
 - Paketa: `use.network=false` (pa të, TV-ja nuk e hap player-in pa internet), ikona 512×423, pa shigjetë miu dhe pa menu
   lundruese. `wgt-checks.mjs` refuzon një paketë pa to; app-i i matjes duhet t'i ketë njësoj.

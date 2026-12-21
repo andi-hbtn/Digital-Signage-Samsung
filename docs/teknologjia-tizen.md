@@ -30,7 +30,7 @@ te `tasks/P0/SAM-002.md`.
 | Nisja vetë pas rrymës | **Po**, për app-in e instaluar si Custom App. **Jo** për atë të instaluar me `sdb` **[i tretë]** | Pa API. Cilësimi «Autorun Last App» i TV-së: `UNRESOLVED` |
 | Përditësimi vetë | Rritet `<ver>` te `sssp_config.xml` dhe paneli e shkarkon **[i tretë]**. Kur kontrollon: `UNRESOLVED` | Pa rrugë pa ndërhyrje: riinstalim ose dyqani (Seller Office) |
 | Certifikata | Distributor me privilegj **Partner** për Custom App **[i tretë, Tizen 8.0]** | Distributor me DUID-in e TV-së **[zyrtar]** |
-| Video njëkohësisht | Samsung ka udhëzues «Simultaneous Video Playback» vetëm për Signage **[zyrtar, përmbajtja nuk u lexua]**: `UNRESOLVED` | `UNRESOLVED`. Buxheti nis te **1**, si te LG-ja |
+| Video njëkohësisht | Dy ose tri, H.264 1920×1080 me 30 kuadro, me `<video>` ose AVPlay; me tri cilësia nuk garantohet **[zyrtar]**. Sa mban një model i caktuar: `UNRESOLVED` | Nuk ofrohet **[zyrtar]**: rruga është vetëm për Signage. Buxheti mbetet **1**, si te LG-ja |
 
 Dallimi kryesor nga LG-ja: te LG TV platforma **e ndalon** ruajtjen e medias («Downloading files in a
 web app to a TV device is not supported»). Te Samsung-u, API-të e skedarëve dhe të shkarkimit kanë
@@ -130,8 +130,45 @@ Auto Source Switching = Off.
   bllokohen në heshtje **[i tretë]**. Nëse API-ja do edhe CORS nga një app i paketuar: `UNRESOLVED`.
   LG-ja e anashkalon, sepse Web App Manager-i i webOS-it nuk zbaton CORS. Serveri ynë e ka CORS-in të
   mbyllur.
-- Privilegjet e pritshme: `internet`, `filesystem.read`, `filesystem.write`, `download`, dhe
-  `productinfo` për DUID-in (niveli `UNRESOLVED`).
+- Privilegjet: `internet`, `filesystem.read`, `filesystem.write`, `download`, `productinfo`, dhe `mediastorage`, që e kërkon
+  referenca e `tizen.download`. Të gjitha janë të nivelit publik **[zyrtar]**. A nxjerr TV-ja një dritare leje për
+  `mediastorage`: `UNRESOLVED` (SAM-002, pyetja 2).
+
+### Cilësimet që ndryshojnë sjelljen e TV-së (SAM-021)
+
+Këto nuk i kërkon askush në ndërtim, dhe vlera e fabrikës është e gabuar për një ekran reklamash.
+
+| Cilësimi | Vlera jonë | Pa të |
+| --- | --- | --- |
+| `use.network` | `false` | nga fabrika është `true` **[zyrtar]**. Pa rrjet, TV-ja nxjerr një dritare dhe nuk e hap app-in **[i tretë]**: pra pas një rryme të ikur, kur router-i nis më vonë se TV-ja, ekrani mbetet pa player. `false` e lejon hapjen. `UNRESOLVED` në TV (SAM-002, pyetja 11) |
+| `floating.navigation` | `false` | nga 2024 TV-ja shfaq një menu lundruese mbi app-in, e ndezur nga fabrika **[zyrtar]** |
+| `pointing-device-support` | `disable` | te modelet 2015–2020 shigjeta e miut është e ndezur nga fabrika **[zyrtar]** |
+| `devel.api.version` | `5.0` | versioni i API-së me të cilin u shkrua app-i, që sjellja e vjetër të ruhet te modelet e reja **[zyrtar]** |
+| `background-support` | `disable` | e detyrueshme për app-et e zakonshme **[zyrtar]** |
+| `<icon>` | `icon.png`, 512×423 | lista e app-eve tregon një ikonë të përgjithshme. Masa është ajo e dyqanit **[zyrtar]**; masa për listën e TV-së nuk dokumentohet |
+
+`tools/wgt-checks.mjs` e refuzon një paketë të player-it pa këto.
+
+## Ekrani dhe kujtesa [zyrtar]
+
+- TV-të UHD i japin app-it 1920×1080, TV-të FHD 1280×720. Pamja zmadhohet nga TV-ja. Player-i i vendos zonat në përqindje,
+  ndaj nuk ka nevojë për `viewport` (provuar te simulatori, `ekran-fhd`).
+- Një app i instaluar me mjetet e zhvilluesit mban **më së shumti 120 MB kujtesë**; mbi kufi TV-ja e mbyll. Një imazh 4K i
+  dekoduar zë rreth 33 MB, pra përmbajtja duhet të jetë 1920×1080. Matet te SAM-013.
+- `<video>` dhe AVPlay nuk luajnë njëkohësisht. `getVideoPlaybackQuality()` dhe imazhet SVG nuk mbështeten; nuk i përdorim.
+
+## Nisja, gjumi dhe mbyllja [zyrtar]
+
+- Pas zgjimit, rrjeti **nuk kthehet menjëherë**. Player-i pret dhe provon vetë (LG-049).
+- Nisja e parakohshme (prelaunch) nuk ekziston që nga modelet 2019.
+- Me «Samsung Instant On», fikja e fsheh app-in në vend që ta mbyllë. Kthimin e mbulon SAM-019.
+- Mbajtja e gjatë e tastit Return/Exit e mbyll gjithmonë app-in.
+- TV-të nga 2023 marrin përditësim të sistemit çdo vit. Pas një të tilli përsëriten provat e udhëzuesit.
+
+## Sekretet: Key Manager
+
+`tizen.keymanager` është i detyrueshëm në TV që nga 2.4 **[zyrtar]**. Sot sekretet ruhen të hapura (ADR-005). SAM-002,
+pyetja 7, provon nëse punon me certifikatë publike dhe a mbijeton një rindezje; ADR-018, vendimi 6, e vendos pas saj.
 
 ## Video
 
@@ -190,18 +227,20 @@ Këto i vë instaluesi. Nuk gjetëm API që t'i ndryshojë nga app-i.
 
 ## Çfarë mbetet `UNRESOLVED`, dhe ku matet
 
-Të gjitha te `tasks/P0/SAM-002.md`:
+Numrat janë ata të pyetjeve te `tasks/P0/SAM-002.md`:
 
-1. A shkarkon një app me certifikatë publike në `wgt-private` në një TV shitjeje, dhe sa hapësirë ka?
-2. A luan `<video>` një skedar nga `wgt-private`, dhe me çfarë URL-je?
-3. A kalon `Authorization: Bearer` te `httpHeader` i `tizen.download`?
+1. A shkruan një app me certifikatë publike te `wgt-private` në një TV shitjeje, dhe sa hapësirë ka?
+2. A shkarkon `tizen.download` atje?
+3. A kalon `Authorization: Bearer` te `httpHeader`?
 4. A do API-ja jonë CORS për një kërkesë nga `.wgt`?
-5. Sa `<video>` luajnë njëkohësisht, në TV dhe në panel?
-6. A jep `webapis.productinfo.getDuid()` një ID të qëndrueshme, dhe me çfarë privilegji?
-7. A rinis TV-ja app-in vetë pas rrymës («Autorun Last App»)?
-8. A mbijeton app-i i Developer Mode pas javësh, dhe pas fikjes së Developer Mode?
+5. A luan `<video>` një skedar nga `wgt-private`, dhe me çfarë URL-je?
+6. Sa `<video>` luajnë njëkohësisht?
+7. A jep `getDuid()` një ID të qëndrueshme? A punon Key Manager-i?
+8. A rinis TV-ja app-in vetë pas rrymës, dhe a mbijeton ai javë të tëra, ose pas fikjes së Developer Mode? A i ruan të
+   dhënat një instalim mbi të vjetrin? Samsung-u thotë se versioni i mëparshëm «will uninstall automatically».
 9. Cilat veçori JS dhe formate (HEVC, VP9, AV1, WebP, AVIF) i ka modeli i provës?
 10. A e ndal `setScreenSaver` mbrojtësin e ekranit, me privilegjet e player-it?
+11. A hapet app-i pa internet?
 
 ## Burimet
 
@@ -220,7 +259,17 @@ Zyrtare (Samsung Developers):
 [TV Extension release history](https://developer.samsung.com/smarttv/develop/tools/tv-extension/release-history.html) ·
 [Setting Screensaver, TV](https://developer.samsung.com/smarttv/develop/guides/fundamentals/setting-screensaver.html) ·
 [Setting Screensaver, Signage](https://developer.samsung.com/signage/develop/guides/fundamentals/setting-screensaver.html) ·
-[AppCommon API](https://developer.samsung.com/smarttv/develop/api-references/samsung-product-api-references/appcommon-api.html)
+[AppCommon API](https://developer.samsung.com/smarttv/develop/api-references/samsung-product-api-references/appcommon-api.html) ·
+[Configuring TV Applications](https://developer.samsung.com/smarttv/develop/guides/fundamentals/configuring-tv-applications.html) (`use.network`) ·
+[Mouse](https://developer.samsung.com/smarttv/develop/guides/user-interaction/mouse.html) (menuja lundruese, shigjeta) ·
+[Managing Screen Resolution](https://developer.samsung.com/smarttv/develop/guides/fundamentals/managing-screen-resolution.html) ·
+[Simultaneous Video Playback](https://developer.samsung.com/smarttv/develop/guides/multimedia/simultaneous-video-playback.html?device=signage) ·
+[FAQ, Other Features](https://developer.samsung.com/smarttv/develop/faq/other-features.html) (kujtesa, `background-support`) ·
+[FAQ, Specifications](https://developer.samsung.com/smarttv/develop/faq/specifications-and-feature-support.html) (`devel.api.version`) ·
+[FAQ, Networking](https://developer.samsung.com/smarttv/develop/faq/networking-and-connectivity.html) ·
+[App Icons](https://developer.samsung.com/smarttv/design/app-icons-and-screenshots.html) ·
+[Tizen Web Device API](https://developer.samsung.com/smarttv/develop/api-references/tizen-web-device-api-references.html) (Key Manager) ·
+[Retrieving Platform Information](https://developer.samsung.com/smarttv/develop/guides/fundamentals/retrieving-platform-information.html)
 
 Zyrtare (Samsung Support):
 [mbrojtësi i ekranit te OLED-et](https://www.samsung.com/ie/support/tv-audio-video/how-samsung-oled-tv-displays-are-protected-with-logo-detection-and-screen-saver) ·
@@ -229,6 +278,7 @@ Zyrtare (Samsung Support):
 [«Autorun Last App» sipas vitit](https://www.samsung.com/au/support/tv-audio-video/use-autorun-start-screen-options-on-your-samsung-tv/)
 
 Të treta:
+[Tizen web app network requirement](https://samsungtizenos.com/knowledge-hub/tizen-web-app-network-requirement-9837) (dritarja pa rrjet) ·
 [Custom App Deployment Guide, OH46DX Tizen 8.0](https://gist.github.com/aweussom/28c7e9f06fee0eb7db91476d800cbfa0) ·
 [10 hours deploying Hello World to a Samsung commercial display](https://dev.to/tommy_leonhardsen_81d1f4e/i-spent-10-hours-deploying-hello-world-to-a-samsung-commercial-display-samsung-oh46dx-n0c) ·
 [Tizen Studio is deprecated](https://webdevstream.com/tizen-development/tizen-studio-is-deprecated-what-samsung-tv-developers-need-to-know/) ·

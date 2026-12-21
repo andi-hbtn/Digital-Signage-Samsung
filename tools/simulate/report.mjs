@@ -6,6 +6,11 @@ const GAP_MS = 250;
 const FROZEN_MS = 500;
 /** Nisja sipas player-it kundrejt asaj që pa regjistruesi: kuadri i parë dhe rrumbullakimi në sekonda. */
 const MATCH_MS = 1_500;
+/**
+ * Një shfaqje më e shkurtër se kaq nuk kërkon raport: askush nuk e faturon (LG-028). Te kthesa e një `loop`-i regjistruesi
+ * lexon herë pas here `currentTime` të vjetër gjatë kërkimit, dhe e pret ciklin në një copë 28 ms (2026-12-20, 1 në 4 xhiro).
+ */
+const SHORTEST_SHOW_MS = 1_000;
 /** Kthesa e një videoje me `loop`, si te bërthama: pozicioni bie më shumë se kaq. */
 const WRAP_SECONDS = 0.3;
 
@@ -88,7 +93,7 @@ export function comparePlays(samples, plays, itemsOf, zones) {
             Math.abs(candidate.durationSeconds * 1000 - length(show)) <= MATCH_MS,
         );
         if (play) left.delete(play);
-        else if (index > 0 && index < ofZone.length - 1) missing.push({ ...show, item });
+        else if (index > 0 && index < ofZone.length - 1 && length(show) >= SHORTEST_SHOW_MS) missing.push({ ...show, item });
       }
     });
   }

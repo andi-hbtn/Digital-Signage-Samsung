@@ -1,6 +1,6 @@
 # Udhëzues: matjet e SAM-002 në TV-në Samsung
 
-**Gjendja: DRAFT (2026-12-18), i pandjekur ende në asnjë TV.** App-i i matjes dhe serveri i provës janë
+**Gjendja: DRAFT (2026-12-20, app-i 0.2.0), i pandjekur ende në asnjë TV.** App-i i matjes dhe serveri i provës janë
 provuar me një TV të rreme në teste dhe në një Chromium të vërtetë. Çfarë bën TV-ja e thotë vetëm kjo
 seancë.
 
@@ -48,18 +48,20 @@ Tastet: **OK** = suita e plotë përsëri, **Poshtë** = mbrojtësi i ekranit (�
 
 | # | Hapi | Pyetja | Çfarë shënon ti |
 | --- | --- | --- | --- |
-| 1 | Suita e plotë | 1–7, 9 | asgjë; raporti vjen vetë |
+| 1 | Suita e plotë | 1–7, 9; Key Manager-i te 7 | asgjë; raporti vjen vetë |
 | 2 | Ndiz «Autorun Last App» (ku gjendet sipas vitit: `docs/teknologjia-tizen.md`). Shkëput TV-në nga priza, prit 10 s, ndize. **Tri herë** | 8; mbijetesa e skedarëve (1, 2) | a u hap app-i **vetë**, çdo herë. Nëse jo, hape me dorë: mbijetesën e mat vetë |
-| 3 | Çinstalo app-in nga TV-ja, pastaj `npm run install:measure …` përsëri | 7 | asgjë; ekrani tregon sa raporte kanë të njëjtin DUID |
-| 4 | Mbrojtësi i ekranit (§ 4) | 10 | kur doli, dhe nëse doli |
-| 5 | Fik Developer Mode, rindiz TV-në, hap app-in | 8 | a hapet |
-| 6 | Pas 7 ditësh, hape përsëri | 8 | a është ende i instaluar |
+| 3 | Instalo edhe «hello Tizen» (`npm run package:measure -- hello`, pastaj `install:measure -- hello --target …`). Shkëput TV-në nga rrjeti te cilësimet e saj. Hap «hello Tizen», pastaj app-in e matjes | 11 | a u hap secili, dhe çfarë shkruante një dritare nëse doli. «Hello Tizen» mban vlerën e fabrikës, app-i i matjes atë të player-it (`use.network=false`): dallimi është përgjigjja. Rilidhe rrjetin pas hapit |
+| 4 | Rindërto app-in e matjes dhe instaloje **pa e çinstaluar** (`package:measure`, pastaj `install:measure`) | 8 | asgjë; ekrani tregon nëse historiku i nisjeve mbijetoi (`q8_nisja.paketa`). Samsung-u thotë që versioni i vjetër çinstalohet vetë: ky hap tregon nëse të dhënat shkojnë me të |
+| 5 | Çinstalo app-in nga TV-ja, pastaj `npm run install:measure …` përsëri | 7 | asgjë; ekrani tregon sa raporte kanë të njëjtin DUID |
+| 6 | Mbrojtësi i ekranit (§ 4) | 10 | kur doli, dhe nëse doli |
+| 7 | Fik Developer Mode, rindiz TV-në, hap app-in | 8 | a hapet |
+| 8 | Pas 7 ditësh, hape përsëri | 8 | a është ende i instaluar |
 
 Çdo nisje pas së parës është e shkurtër: regjistrohet, kontrollon skedarët e mbetur dhe ndalet.
 
 ## 4. Mbrojtësi i ekranit
 
-Pyetja: a e ndal `setScreenSaver(SCREEN_SAVER_OFF)` mbrojtësin ndërsa në ekran rri **e njëjta pamje**?
+Hapi 6 i § 3. Pyetja: a e ndal `setScreenSaver(SCREEN_SAVER_OFF)` mbrojtësin ndërsa në ekran rri **e njëjta pamje**?
 Kjo është gjendja e një fushate me një imazh.
 
 **Koha e pritjes varet nga TV-ja:**

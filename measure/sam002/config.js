@@ -1,6 +1,6 @@
 /*
  * Shablloni i konfigurimit. `npm run package:measure -- sam002 --server http://<ip>:8099` e shkruan këtë
- * skedar **te paketa** (jo këtu) me adresën e laptopit. Pa `serverUrl`, pyetjet 2–6 dhe 9 mbeten
+ * skedar **te paketa** (jo këtu) me adresën e laptopit dhe orën e paketimit. Pa `serverUrl`, pyetjet 2–6 dhe 9 mbeten
  * UNRESOLVED: app-i e thotë në ekran, nuk e fajëson TV-në.
  *
  * Asnjë token i vërtetë: header-i i provës është `matje-<runId>` (SAM-002, kriteri 5).

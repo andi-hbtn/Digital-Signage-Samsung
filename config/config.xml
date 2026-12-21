@@ -6,14 +6,22 @@
     instalimit të parë: një app përditësohet vetëm nga një paketë me të njëjtën ID dhe të
     njëjtën certifikatë autori.
   - `required_version` 5.0: dyshemeja e v1 (modelet 2019, Chromium M63).
-  - Privilegjet: cilat duhen vërtet në një TV shitjeje është SAM-002 (pyetjet 1, 2, 7).
-  - `access origin="*"`: adresa e API-s vjen në kohë ndërtimi; pa këtë, kërkesat bllokohen në heshtje.
+  - Privilegjet janë të gjitha të nivelit publik. Cilat jepen vërtet në një TV shitjeje është SAM-002
+    (pyetjet 1, 2, 7). `mediastorage` e kërkon vetë referenca e Download API-së për ruajtjen e brendshme.
+  - `access origin="*"`: adresa e API-s vjen në kohë ndërtimi, dhe mediat mund të vijnë nga një adresë
+    tjetër (`PUBLIC_BASE_URL` i serverit). Pa këtë, kërkesat bllokohen në heshtje.
+  - `use.network` = false: parazgjedhja është `true`, pra TV-ja e kontrollon rrjetin para se ta hapë
+    app-in. Një ekran që mban përmbajtjen në disk duhet të hapet edhe pa internet (SAM-021).
+  - `pointing-device-support` dhe `floating.navigation`: një maus i lidhur nuk nxjerr as kursor, as
+    menunë lundruese mbi reklamat.
+  - `background-support` duhet `disable`, sipas Samsung-ut.
 -->
 <widget xmlns="http://www.w3.org/ns/widgets" xmlns:tizen="http://tizen.org/ns/widgets"
         id="http://andibevapi.com/ABSignage1" version="{{VERSION}}" viewmodes="maximized">
     <tizen:application id="ABSignage1.Player" package="ABSignage1" required_version="5.0"/>
     <tizen:profile name="tv-samsung"/>
     <name>ABSignage</name>
+    <icon src="icon.png"/>
     <content src="index.html"/>
     <feature name="http://tizen.org/feature/screen.size.all"/>
     <tizen:privilege name="http://tizen.org/privilege/internet"/>
@@ -23,6 +31,10 @@
     <tizen:privilege name="http://tizen.org/privilege/download"/>
     <tizen:privilege name="http://developer.samsung.com/privilege/productinfo"/>
     <access origin="*" subdomains="true"/>
+    <tizen:metadata key="http://samsung.com/tv/metadata/use.network" value="false"/>
+    <tizen:metadata key="http://samsung.com/tv/metadata/floating.navigation" value="false"/>
+    <tizen:metadata key="http://samsung.com/tv/metadata/devel.api.version" value="5.0"/>
     <tizen:setting screen-orientation="landscape" context-menu="disable" background-support="disable"
-                   encryption="disable" install-location="auto" hwkey-event="enable"/>
+                   encryption="disable" install-location="auto" hwkey-event="enable"
+                   pointing-device-support="disable"/>
 </widget>

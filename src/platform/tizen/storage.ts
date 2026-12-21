@@ -193,6 +193,8 @@ export class TizenStorage implements PlatformStorage, PlatformDigest {
     await this.callback<void>((resolve, reject) =>
       this.fs.createDirectory(full(safe), true, () => resolve(), reject),
     ).catch((error: unknown) => {
+      // Nga dy thirrje njëherësh, e dyta merr `IOError`: dosjen e krijoi tashmë e para.
+      if (this.fs.pathExists(full(safe))) return;
       throw fail('createDirectory', safe, error);
     });
   }
@@ -421,6 +423,8 @@ export class TizenStorage implements PlatformStorage, PlatformDigest {
         this.fs.deleteFile(target, () => resolve(), reject);
       }
     }).catch((error: unknown) => {
+      // Nga dy thirrje njëherësh, e dyta merr `NotFoundError`: e fshiu tashmë e para.
+      if (!this.fs.pathExists(target)) return;
       throw fail('fshirja', safe, error);
     });
   }
@@ -465,7 +469,7 @@ export class TizenStorage implements PlatformStorage, PlatformDigest {
   /**
    * Adresa `file:///…` e skedarit, nga `toURI()`.
    *
-   * A e luan `<video>` këtë adresë në TV është pyetja 2 e SAM-002. Te TV-ja, me `localMedia: false`,
+   * A e luan `<video>` këtë adresë në TV është pyetja 5 e SAM-002. Te TV-ja, me `localMedia: false`,
    * bërthama nuk vjen kurrë këtu (`mediaSrcFor` kthen URL-në e largët); nëse vjen, refuzohet me emër.
    */
   async mediaSrc(path: string): Promise<string> {
@@ -516,8 +520,11 @@ export class TizenStorage implements PlatformStorage, PlatformDigest {
     try {
       completedName = await new Promise<string>((resolve, reject) => {
         let id = -1;
+        let settled = false;
         let timer: ReturnType<typeof setTimeout> | undefined;
         const arm = (): void => {
+          // Referenca nuk thotë që callback-et vijnë gjithmonë pas `start`: afati nuk vihet pas një fundi.
+          if (settled) return;
           if (timer !== undefined) clearTimeout(timer);
           timer = setTimeout(() => {
             try {
@@ -529,6 +536,7 @@ export class TizenStorage implements PlatformStorage, PlatformDigest {
           }, stallMs);
         };
         const done = (): void => {
+          settled = true;
           if (timer !== undefined) clearTimeout(timer);
         };
         try {

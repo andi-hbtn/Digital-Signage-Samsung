@@ -7,7 +7,7 @@
 export const MEASURE_APPS = {
   /** SAM-001: zinxhiri ndërtim → firmë → instalim → nisje, dhe çfarë TV-je është. */
   hello: { dir: 'measure/hello', widget: 'ABSMatje', packageId: 'ABSMatje01', applicationId: 'ABSMatje01.Matje' },
-  /** SAM-002: dhjetë pyetjet. Kërkon serverin e matjeve (`npm run measure:server`). */
+  /** SAM-002: njëmbëdhjetë pyetjet. Kërkon serverin e matjeve (`npm run measure:server`). */
   sam002: {
     dir: 'measure/sam002',
     widget: 'ABSMatje2',

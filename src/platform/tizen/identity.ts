@@ -186,7 +186,7 @@ export interface TizenIdentitySources {
 /**
  * `deviceId` është **`samsung-<UUID v4>` i prodhuar dhe i ruajtur**, jo DUID-i.
  *
- * ADR-018 vendimi 7: DUID-i përdoret vetëm nëse SAM-002 (pyetja 6) e provon të qëndrueshëm dhe të
+ * ADR-018 vendimi 7: DUID-i përdoret vetëm nëse SAM-002 (pyetja 7) e provon të qëndrueshëm dhe të
  * arritshëm me certifikatën tonë. Deri atëherë ai as nuk lexohet: një ID që ndryshon pas një
  * përditësimi firmware-i do ta çiftonte pajisjen sërish pa paralajmërim.
  */

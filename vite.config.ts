@@ -44,7 +44,7 @@ function classicScriptTag(): Plugin {
 }
 
 /**
- * `config.xml` i paketës, me versionin nga `package.json` — një burim i vetëm. Një `.wgt` që
+ * `config.xml` i paketës, me versionin nga `package.json` — një burim i vetëm, dhe ikona që ai përmend. Një `.wgt` që
  * thotë një version dhe raporton një tjetër është cikli i `426`-ës që LG-ja e pa (vite.config.ts
  * atje). Vetëm për build-et e pajisjes; `npm run dev` nuk e do.
  */
@@ -60,6 +60,7 @@ function tizenConfigXml(): Plugin {
         fileName: 'config.xml',
         source: template.replace(/\{\{VERSION\}\}/g, process.env.APP_VERSION ?? packageVersion),
       });
+      this.emitFile({ type: 'asset', fileName: 'icon.png', source: readFileSync(new URL('./config/icon.png', import.meta.url)) });
     },
   };
 }

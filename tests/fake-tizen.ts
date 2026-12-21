@@ -341,6 +341,7 @@ export function createFakeTizen(
       },
       getCapability: (key: string) => (key === 'http://tizen.org/feature/platform.version' ? '6.5' : undefined),
     },
+    time: { getLocalTimezone: () => 'Europe/Tirane' },
   };
 
   return {

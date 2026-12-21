@@ -77,6 +77,14 @@ describe('raporti i simulatorit', () => {
       expect(result.missing.map((show) => show.from - START)).toEqual([4000]);
     });
 
+    it('një copë nën një sekondë nuk kërkon raport; një shfaqje e plotë po', () => {
+      // Kthesa e `loop`-it, me një lexim të vjetër të pozicionit: cikli pritet në 2 000 ms + 25 ms + pjesën tjetër.
+      const split = film(6000, (ms) => video('a', ms === 2025 ? 1.99 : (ms % 2000) / 1000));
+      const result = comparePlays(split, [play(0, 1), play(2050, 1, 1.95), play(4000, 1)], () => [1], 1);
+      expect(result.missing).toEqual([]);
+      expect(comparePlays(split, [play(0, 1), play(4000, 1)], () => [1], 1).missing).toHaveLength(1);
+    });
+
     it('videoja e përbërë përfaqëson artikullin e çdo zone', () => {
       const composite = film(6000, (ms) => video('k', (ms % 2000) / 1000));
       const result = comparePlays(composite, [play(2000, 7)], () => [7, 8], 1);

@@ -51,6 +51,9 @@ npm run install:tv -- --target <ip-e-TV-së>                    # sdb connect �
 - dyshemenë Chromium 53;
 - që adresa e API-së **nuk** është `localhost` (LG-023).
 
+`install:tv` ndalet para instalimit kur TV-ja nuk përgjigjet, me listën e asaj që duhet kontrolluar dhe IP-të e laptopit
+në rrjetin e TV-së: `sdb connect` kthen sukses edhe kur dështon.
+
 Një paketë që nuk kalon riemërtohet `.wgt.rejected` dhe nuk instalohet. Gabimet e instalimit
 (`-3`, `-4`, `1010`) janë te tabela e udhëzuesit të certifikatës.
 
@@ -67,7 +70,8 @@ Shëno orën e nisjes së hapit 2 dhe orën kur ekrani luan: kjo është «sa zg
 | 5 | Shkëput rrjetin 2 minuta | TV-ja deklaron `localMedia: false` derisa SAM-002 ta provojë: ekran i qetë me arsyen, si LG TV. Nëse SAM-002 e kthen `localMedia` në `true`, **luajtja vazhdon** | |
 | 6 | Fik nga rryma dhe ndize, **tri herë** | `UNRESOLVED`: a niset app-i vetë. Shëno çfarë ndodh çdo herë | |
 | 7 | Lëre natën një fushatë me një imazh, pa prekur telekomandën | TV-ja rri ndezur dhe imazhi duket: as «Auto Power Off», as mbrojtësi i ekranit | |
-| 8 | Ditën e 7-të | `UNRESOLVED`: a është app-i ende i instaluar. Te LG-ja, Developer Mode skadon pas 1000 orësh dhe fshin app-in; për Samsung-un nuk dihet | |
+| 8 | Fik router-in dhe TV-në nga rryma. Ndiz TV-në, dhe pas dy minutash router-in | player-i hapet edhe pa internet (`use.network=false`), shkruan që përmbajtja nuk po hapet, dhe kthehet vetë kur vjen rrjeti. `UNRESOLVED` në TV (SAM-002, pyetja 11) | |
+| 9 | Ditën e 7-të | `UNRESOLVED`: a është app-i ende i instaluar. Te LG-ja, Developer Mode skadon pas 1000 orësh dhe fshin app-in; për Samsung-un nuk dihet | |
 
 Hapi 6 është ai që vendos premtimin ndaj klientit. Nëse app-i nuk niset vetë, kjo shkruhet te raporti
 dhe te ky udhëzues si hap manual pas çdo ndërprerjeje rryme. Nuk fshihet.
@@ -93,6 +97,8 @@ Këto janë të veçanta për Samsung-un:
 | Serveri e refuzon regjistrimin menjëherë | serveri nuk ka TASK-903 (nuk e njeh `TIZEN_TV`) | deploy-o serverin |
 | TV-ja fiket pas 4 orësh | «Auto Power Off» ndezur, si nga fabrika | § 1, «Cilësimet e TV-së» |
 | Një pamje tjetër e mbulon përmbajtjen kur askush nuk prek telekomandën | mbrojtësi i ekranit: thirrja u refuzua ose nuk mjafton te ky model | shëno modelin dhe kohën te raporti; te një LCD vendos «Auto Protection Time» te «Off» |
+| «Përmbajtja nuk po hapet. Provat vazhdojnë vetë.» në një zonë | skedari nuk hapet: rrjeti, ose një format që ky TV nuk e njeh (AVIF te modelet 2019–2021) | kontrollo rrjetin; ngarko imazhin si JPEG. Zona provon vetë, gjithnjë e më rrallë deri në 5 minuta |
+| App-i mbyllet vetë pas pak orësh | një app i Developer Mode mban më së shumti 120 MB kujtesë **[zyrtar]** | imazhe 1920×1080, jo fotografi të mëdha; shëno modelin te raporti (SAM-013) |
 | Kodi i çiftimit del pas çdo nisjeje | `wgt-private` dhe `localStorage` nuk mbajnë të dhëna në këtë TV | shëno modelin dhe firmware-in te raporti; kjo është pyetja 1 e SAM-002 |
 
 ## 6. Çfarë nuk është verifikuar

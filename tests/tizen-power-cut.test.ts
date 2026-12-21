@@ -161,6 +161,20 @@ describe('çfarë mbetet te `staging/` pas një dështimi', () => {
     expect(lines.join()).toContain('state/activation.json');
   });
 
+  it('dy shkrime që nuk gjetën as dosjen e tyre kryhen të dyja te nisja tjetër (SAM-021)', async () => {
+    const fake = createFakeTizen();
+    const { createDirectory } = fake.api.filesystem;
+    fake.api.filesystem.createDirectory = (_path, _parents, _ok, onerror) => onerror?.({ name: 'IOError', message: 'disku u mbush' });
+    const storage = new TizenStorage(fake.api, { localMedia: true });
+    await expect(storage.writeTextAtomic('state/a.json', 'A')).rejects.toThrow(/disku u mbush/);
+    await expect(storage.writeTextAtomic('state/b.json', 'B')).rejects.toThrow(/disku u mbush/);
+    fake.api.filesystem.createDirectory = createDirectory;
+
+    const { storage: again } = bootFrom(fake);
+
+    expect(await Promise.all([again.readText('state/a.json'), again.readText('state/b.json')])).toEqual(['A', 'B']);
+  });
+
   it('një shkrim i papërfunduar fshihet menjëherë, jo te nisja tjetër', async () => {
     const fake = createFakeTizen();
     fake.api.filesystem.rename = (_path, _name, _ok, onerror) => onerror?.({ name: 'IOError', message: 'nuk riemërtohet' });

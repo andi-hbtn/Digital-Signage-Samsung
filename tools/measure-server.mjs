@@ -38,9 +38,9 @@ import {
   statSync,
   writeFileSync,
 } from 'node:fs';
-import { networkInterfaces } from 'node:os';
 import { extname, join, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { lanAddresses } from './lan.mjs';
 
 const MB = 1048576;
 /** Pyetja 2 kërkon 200 MB. Mbi 1 GB nuk ka pyetje, ka vetëm CPU të djegur. */
@@ -394,13 +394,6 @@ export function createMeasureServer({ mediaDir, reportsDir, log = () => {} }) {
         send(res, error.status ?? 500, error.message, { ...open, Connection: 'close' });
       });
   });
-}
-
-function lanAddresses() {
-  return Object.values(networkInterfaces())
-    .flat()
-    .filter((address) => address && address.family === 'IPv4' && !address.internal)
-    .map((address) => address.address);
 }
 
 const isMain = process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href;

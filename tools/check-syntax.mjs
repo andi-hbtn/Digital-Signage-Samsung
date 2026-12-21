@@ -49,7 +49,7 @@ for (const dir of dirs) {
   for (const name of scripts) failures += checkJsAtFloor(readFileSync(join(dir, name), 'utf8'), join(dir, name));
 
   const names = readdirSync(dir, { recursive: true }).map((name) => name.split(sep).join('/'));
-  const texts = names.filter((name) => /\.(html|js)$/.test(name)).map((name) => [name, readFileSync(join(dir, name), 'utf8')]);
+  const texts = names.filter((name) => /\.(html|js)$|^config\.xml$/.test(name)).map((name) => [name, readFileSync(join(dir, name), 'utf8')]);
   const missing = checkBundledAssets(names, Object.fromEntries(texts));
   for (const problem of missing) console.error(`✗ ${dir}: ${problem}`);
   if (missing.length === 0) console.log(`✓ ${dir} — çdo skedar që player-i kërkon është në paketë`);

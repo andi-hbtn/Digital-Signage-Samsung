@@ -37,12 +37,12 @@ export function keepScreenSaverOff(options: ScreenSaverOptions = {}): void {
   const failed = (reason: string): void => log(`[mbrojtësi i ekranit] NUK u fik: ${reason}`);
 
   const turnOff = (): void => {
-    const appcommon = (options.webapis ?? globalWebapis())?.appcommon;
-    if (!appcommon) {
-      failed('`webapis.appcommon` mungon');
-      return;
-    }
     try {
+      const appcommon = (options.webapis ?? globalWebapis())?.appcommon;
+      if (!appcommon) {
+        failed('`webapis.appcommon` mungon');
+        return;
+      }
       appcommon.setScreenSaver(
         appcommon.AppCommonScreenSaverState.SCREEN_SAVER_OFF,
         () => log('[mbrojtësi i ekranit] i fikur'),

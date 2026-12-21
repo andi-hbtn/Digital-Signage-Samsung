@@ -2,16 +2,18 @@
 <html lang="sq">
 <head>
   <meta charset="utf-8">
+  <!-- Te një TV FHD ekrani standard i app-it është 1280×720 (Samsung). Faqja është e vizatuar për 1920 px. -->
+  <meta name="viewport" content="width=1920, user-scalable=no">
   <title>ABSMatje2</title>
   <style>
     /* Pa font të jashtëm dhe pa framework: faqja hapet pa rrjet. Gjithçka në një ekran 1920×1080. */
     html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; background: #0f172a; color: #e2e8f0;
-                 font: 22px/1.3 sans-serif; }
+                 font: 22px/1.2 sans-serif; }
     header { padding: 24px 48px 0; }
     h1 { margin: 0; font-size: 36px; color: #f8fafc; }
     #gjendja { margin-top: 4px; color: #38bdf8; min-height: 30px; }
     table { margin: 8px 48px 0; width: 1824px; border-collapse: collapse; table-layout: fixed; }
-    td { padding: 3px 12px 3px 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    td { padding: 2px 12px 2px 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     td:first-child { width: 330px; color: #94a3b8; }
     /* Motori i vjetër e mbush këtë rresht me shumë emra: lexohet në dy rreshta, jo i prerë. */
     td.gjate { white-space: normal; font-size: 18px; }
@@ -45,10 +47,12 @@
     <tr><td>5 · AVPlay</td><td id="pergjigja-q5av" class="pergjigje">…</td></tr>
     <tr><td>6 · Dekoderat</td><td id="pergjigja-q6" class="pergjigje">…</td></tr>
     <tr><td>7 · Identiteti</td><td id="pergjigja-q7" class="pergjigje">…</td></tr>
+    <tr><td>7 · Key Manager</td><td id="pergjigja-q7k" class="pergjigje">…</td></tr>
     <tr><td>8 · Nisja</td><td id="pergjigja-q8" class="pergjigje">…</td></tr>
     <tr><td>9 · Formatet</td><td id="pergjigja-q9" class="pergjigje">…</td></tr>
     <tr><td>9 · JS dhe API-të</td><td id="pergjigja-q9js" class="pergjigje gjate">…</td></tr>
     <tr><td>10 · Mbrojtësi i ekranit</td><td id="pergjigja-q10" class="pergjigje">…</td></tr>
+    <tr><td>11 · Hapja pa internet</td><td id="pergjigja-q11" class="pergjigje">…</td></tr>
   </table>
   <footer>Mos e fik TV-në gjatë suitës. Raporti: laptopi, build/measure-reports/</footer>
   <div id="videot"></div>

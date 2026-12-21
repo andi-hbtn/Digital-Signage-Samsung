@@ -10,10 +10,11 @@ twice from one source, for two products:
 - commercial **Samsung Signage** displays, installed as a Custom App;
 - consumer **Samsung TV** sets, installed through Developer Mode.
 
-**State (2026-12-19):** the skeleton exists (SAM-003): build, pin, gate and packaging tools, and one
-Tizen adapter. Its storage is written (SAM-006) and passes LG's conformance suite against a fake
-`tizen` (`tests/fake-tizen.ts`); so do identity and secrets (SAM-005). What the TV does is SAM-002's:
-its measurement app is written (`measure/sam002/`, plain ES5), but no TV has run it yet.
+**State (2026-12-20):** the player is complete as far as a computer can prove it: build, pin, gate,
+packaging and installation tools, one Tizen adapter (storage, identity, secrets, screen saver, clock),
+and a simulator that runs the built player in real Chromium over a disk-backed fake `tizen`. SAM-021
+reviewed all of it against Samsung's own pages. What the TV does is SAM-002's: its measurement app is
+written (`measure/sam002/`, plain ES5, eleven questions), but no TV has run it yet.
 The technology choice and its sources are `docs/teknologjia-tizen.md`. The decision is ADR-018, **accepted** on
 2026-12-17, now at `../digital-signage/docs/adr/ADR-018-samsung-tizen-player.md`.
 `tasks/MASTER_PLAN.md` holds the live state; this paragraph does not.
@@ -62,10 +63,12 @@ npm run build:tv          # → dist-tv/
 npm run check:syntax      # LG's Chromium 53 gate + config.xml + every file the player asks for is packaged
 npm run simulate          # the built player in real Chromium over a disk-backed fake Tizen: zones, offline,
                           # power cuts, Home, the clock, schedules, suspension, an engine without
-                          # post-Chromium-53 features. 14 scenarios, ~2 min, needs ffmpeg + Chromium; not in the gate, proves no TV
+                          # post-Chromium-53 features, a TV that boots before the router, an unknown image format,
+                          # a 1280×720 screen. 17 scenarios, ~3 min, needs ffmpeg + Chromium; not in the gate, proves no TV
 API_BASE_URL=https://… npm run package:tv   # tizen package -t wgt -s absignage, then verify the .wgt and its author
 npm run sssp-config       # sssp_config.xml next to build/wgt-signage/ABSignage.wgt: <ver>, <size>, sha256
-npm run install:tv -- --target <ip>[:26101]  # sdb connect + tizen install + tizen run
+npm run install:tv -- --target <ip>[:26101]  # sdb connect + tizen install + tizen run; stops with a checklist
+                                             # when the TV does not answer
 
 # The measurement apps (SAM-001 hello, SAM-002 sam002): their own packages, never the player's
 npm run measure:media     # test clips → build/measure-media/ (needs ffmpeg)
@@ -99,5 +102,9 @@ The full list is `.claude/rules.md`.
   and firmware prove otherwise.
 - **`main` is the default branch, here and on GitHub.** Every task, bug or feature gets its own branch from
   `main` (owner, 2026-12-17). Never work on `main` directly. Commit only once the gate passes. Don't push
-  unless asked.
+  unless asked. The owner pushes the branch, opens a Pull Request, merges it on GitHub, then runs
+  `git pull` on `main` (owner, 2026-12-20). An LG branch this repository pins is merged with
+  «Create a merge commit», never squash or rebase: those rewrite the commit `core.lock` names.
+- **`config/config.xml` keeps `use.network=false`.** Without it the TV refuses to open the player
+  without internet, which is exactly when a screen must keep playing from disk (SAM-021).
 - Never quote a live secret, token, DUID list or certificate password in a document or task file.

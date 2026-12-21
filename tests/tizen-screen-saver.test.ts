@@ -49,6 +49,17 @@ describe('mbrojtësi i ekranit (SAM-015)', () => {
     expect(lines).toEqual(['[mbrojtësi i ekranit] NUK u fik: TypeMismatchError: gjendje e panjohur']);
   });
 
+  it('një `webapis` që hedh gabim te vetë leximi i `appcommon` nuk e ndal nisjen e player-it (SAM-021)', () => {
+    const lines: string[] = [];
+    const webapis = {
+      get appcommon(): never {
+        throw Object.assign(new Error('moduli nuk u ngarkua'), { name: 'UnknownError' });
+      },
+    };
+    expect(() => keepScreenSaverOff({ webapis, page: createPage().page, log: (line) => lines.push(line) })).not.toThrow();
+    expect(lines).toEqual(['[mbrojtësi i ekranit] NUK u fik: UnknownError: moduli nuk u ngarkua']);
+  });
+
   it('pa `webapis.appcommon` e thotë; kur globali shfaqet më vonë, kthimi tjetër e përdor', () => {
     const calls: number[] = [];
     const lines: string[] = [];

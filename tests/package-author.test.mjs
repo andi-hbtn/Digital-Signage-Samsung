@@ -85,6 +85,7 @@ describe('`npm run package:tv` si proces', () => {
   let fakeTizen;
   const wgt = () => join(dir, 'build/wgt-tv/ABSignage.wgt');
   const recorded = () => join(dir, 'config/author-certificate.sha256');
+  const icon = () => join(dir, 'dist-tv/icon.png');
 
   beforeAll(() => {
     dir = mkdtempSync(join(tmpdir(), 'sam001-autori-'));
@@ -95,6 +96,7 @@ describe('`npm run package:tv` si proces', () => {
     writeFileSync(join(dir, 'dist-tv/config.xml'), config);
     writeFileSync(join(dir, 'dist-tv/index.html'), '<!DOCTYPE html><html><head><script src="./player.js" defer></script></head><body></body></html>');
     writeFileSync(join(dir, 'dist-tv/player.js'), 'var api = "https://prove.example/api/v1/";');
+    writeFileSync(icon(), 'png');
     fakeTizen = join(dir, 'tizen');
     writeFileSync(fakeTizen, `#!/usr/bin/env node
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
@@ -125,6 +127,15 @@ writeFileSync(join(args[args.indexOf('-o') + 1], 'ABSignage.wgt'), makeZip(files
     expect(output).toContain(`echo ${PRINT_A} > config/author-certificate.sha256`);
     expect(status).toBe(0);
     expect(existsSync(wgt())).toBe(true);
+  });
+
+  it('një paketë pa ikonën që përmend `config.xml` riemërtohet `.rejected` (SAM-021)', () => {
+    rmSync(icon());
+    const { status, output } = pack(AUTHOR_A);
+    writeFileSync(icon(), 'png');
+    expect(output).toContain('config.xml kërkon «./icon.png»');
+    expect(status).toBe(1);
+    expect(existsSync(wgt())).toBe(false);
   });
 
   it('pasi autori shënohet, i njëjti kalon dhe një tjetër riemërtohet `.rejected`', () => {

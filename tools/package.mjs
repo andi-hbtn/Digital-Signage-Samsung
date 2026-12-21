@@ -91,7 +91,7 @@ if (!zip.ok) {
     failures += checkApiBaseUrl(text(name), `WGT:${name}`);
   }
   const names = [...zip.entries.keys()];
-  const texts = names.filter((name) => /\.(html|js)$/.test(name)).map((name) => [name, text(name)]);
+  const texts = names.filter((name) => /\.(html|js)$|^config\.xml$/.test(name)).map((name) => [name, text(name)]);
   for (const problem of checkBundledAssets(names, Object.fromEntries(texts))) {
     console.error(`✗ WGT: ${problem}`);
     failures += 1;

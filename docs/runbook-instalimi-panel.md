@@ -37,7 +37,8 @@ npm run sssp-config                                              # → sssp_conf
 | Max Power Saving | Off |
 | Auto Source Switching | Off |
 
-Nga USB: të njëjtët dy skedarë te dosja `SSSP/` në rrënjë të USB-së.
+Nga USB: të njëjtët dy skedarë te dosja `SSSP/` në rrënjë të USB-së, pastaj «Custom App Launcher» te paneli
+([Samsung](https://developer.samsung.com/smarttv/develop/migrating-applications/migrating-sssp-to-tizen.html)).
 
 ## 4. Prova
 

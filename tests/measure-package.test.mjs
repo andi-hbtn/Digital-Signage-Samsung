@@ -8,7 +8,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { MEASURE_APPS } from '../tools/measure-apps.mjs';
 import { MEDIA, ffmpegArgs, manifestEntry } from '../tools/measure-media.mjs';
 import { checkApiUrl, checkMeasureConfigXml, checkServerUrl, configJs, es5Problems } from '../tools/package-measure.mjs';
-import { PACKAGE_ID, privilegesOf, readZip } from '../tools/wgt-checks.mjs';
+import { PACKAGE_ID, privilegesOf, readZip, settingsOf } from '../tools/wgt-checks.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const read = (path) => readFileSync(join(root, path), 'utf8');
@@ -36,6 +36,15 @@ describe('app-et e matjes', () => {
     expect(checkMeasureConfigXml(missing, MEASURE_APPS.sam002, playerXml).join()).toContain('mungon privilegji i player-it: http://tizen.org/privilege/download');
     const extra = xml.replace('<access ', '<tizen:privilege name="http://tizen.org/privilege/externalstorage"/>\n    <access ');
     expect(checkMeasureConfigXml(extra, MEASURE_APPS.sam002, playerXml).join()).toContain('që player-i nuk e ka');
+  });
+
+  it('matësi i SAM-002 ka edhe cilësimet e player-it: përndryshe TV-ja do hapte një app tjetër nga ai që matet (SAM-021)', () => {
+    const xml = read('measure/sam002/config.xml');
+    expect(settingsOf(xml)).toEqual(settingsOf(playerXml));
+    const other = xml.replace('use.network" value="false"', 'use.network" value="true"');
+    expect(checkMeasureConfigXml(other, MEASURE_APPS.sam002, playerXml).join()).toContain('use.network: "true", te player-i "false"');
+    const extra = xml.replace('hwkey-event="enable"', 'hwkey-event="enable" nodisplay="true"');
+    expect(checkMeasureConfigXml(extra, MEASURE_APPS.sam002, playerXml).join()).toContain('nodisplay: "true", te player-i mungon');
   });
 
   it('ID-ja e player-it te një app matjeje refuzohet', () => {
@@ -78,6 +87,16 @@ describe('adresa e serverit', () => {
     runInNewContext(script, context);
     expect(context.window.SAM002_CONFIG).toMatchObject({ serverUrl: 'http://192.168.1.10:8099', downloadMB: 200, fillReserveMB: 1024, maxVideos: 4 });
     expect(context.window.SAM002_CONFIG.apiUrl).toBe('https://api.shembull.al/a%22b;alert(1)//');
+  });
+
+  it('`config.js` mban orën e paketimit: pa të, një përditësim nuk dallohet nga një rindezje (SAM-021)', () => {
+    const read = (options) => {
+      const context = { window: {} };
+      runInNewContext(configJs(template, { serverUrl: 'http://192.168.1.10:8099', ...options }), context);
+      return context.window.SAM002_CONFIG.paketuar;
+    };
+    expect(read({ builtAt: '2026-12-21T09:00:00.000Z' })).toBe('2026-12-21T09:00:00.000Z');
+    expect(Date.parse(read({}))).toBeGreaterThan(Date.UTC(2026, 11, 1));
   });
 
   it('shablloni në git mban adresa bosh: adresa e një rrjeti shtëpie nuk commit-ohet', () => {

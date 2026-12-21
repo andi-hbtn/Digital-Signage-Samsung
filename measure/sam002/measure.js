@@ -1,5 +1,5 @@
 /*
- * SAM-002: matësi i TV-së Samsung. Dhjetë pyetjet e `tasks/P0/SAM-002.md`, me numra, në ekran dhe në
+ * SAM-002: matësi i TV-së Samsung. Njëmbëdhjetë pyetjet e `tasks/P0/SAM-002.md`, me numra, në ekran dhe në
  * një raport JSON që dërgohet te serveri i provës (`npm run measure:server`) pas çdo hapi.
  *
  * Dy rregulla, të njëjtat si te matësi i LG-002:
@@ -27,7 +27,7 @@
   'use strict';
 
   var MB = 1048576;
-  var VERSION = '0.1.0';
+  var VERSION = '0.2.0';
   var DIR = 'wgt-private/sam002';
   var KEY_ENTER = 13;
   var KEY_DOWN = 40;
@@ -125,9 +125,16 @@
     return best;
   }
 
+  /**
+   * Motori nga agjenti. TV-të nuk e shkruajnë fjalën `Chrome`: nga 5.5 e lart numri vjen para versionit të Tizen-it
+   * (`108.0.5359.1/8.0`), dhe 5.0 shkruan vetëm `Version/5.0`. Për të vlen tabela zyrtare: M63.
+   * https://developer.samsung.com/smarttv/develop/guides/fundamentals/retrieving-platform-information.html
+   */
   function chromiumVersion(userAgent) {
-    var match = /Chrome\/(\d+)/.exec(String(userAgent || ''));
-    return match ? Number(match[1]) : null;
+    var text = String(userAgent || '');
+    var match = /Chrome\/(\d+)/.exec(text) || /\s(\d{2,3})\.\d+\.\d+\.\d+(?:\.\d+)?\/\d/.exec(text);
+    if (match) return Number(match[1]);
+    return /Tizen 5\.0\b/.test(text) ? 63 : null;
   }
 
   function errorText(error) {
@@ -885,6 +892,27 @@
     });
   }
 
+  /**
+   * Kujtesa nga tri burime: çfarë ka TV-ja, sa i lë motori JavaScript-it, dhe klasa e pajisjes. Samsung-u u jep deri në
+   * 120 MB app-eve të instaluara me vegla zhvillimi, ndaj SAM-013 do të dijë cili burim punon për ta ndjekur rritjen.
+   */
+  function memory(env) {
+    var w = env.window || {};
+    return {
+      gjithsejMB: attempt(function () {
+        return toMB(env.tizen.systeminfo.getTotalMemory());
+      }),
+      teLiraMB: attempt(function () {
+        return toMB(env.tizen.systeminfo.getAvailableMemory());
+      }),
+      js: attempt(function () {
+        var heap = w.performance.memory;
+        return { perdorurMB: toMB(heap.usedJSHeapSize), kufiriMB: toMB(heap.jsHeapSizeLimit) };
+      }),
+      deviceMemoryGB: (w.navigator && w.navigator.deviceMemory) || null,
+    };
+  }
+
   function stepEngine(env, done) {
     var w = env.window || {};
     var nav = w.navigator || {};
@@ -901,10 +929,13 @@
       tizen: capability(env, 'http://tizen.org/feature/platform.version'),
       tizenWebApi: capability(env, 'http://tizen.org/feature/platform.web.api.version'),
       profili: capability(env, 'http://tizen.org/feature/profile'),
+      // Download API-ja është «Optional» te TV-ja: pa këtë mundësi, ruajtja e SAM-006 nuk punon fare.
+      shkarkimiIMundshem: capability(env, 'http://tizen.org/feature/download'),
+      kujtesa: memory(env),
       webapis: attempt(function () {
         return env.webapis.productinfo.getVersion();
       }),
-      // Player-i dërgon zonën e `Intl`-it. Të tria shkruhen krah për krah, që të shihet cila gabon.
+      // Player-i dërgon zonën e `tizen.time`, dhe të `Intl`-it kur ajo mungon (SAM-021). Të tria shkruhen krah për krah.
       zonaOrare: {
         intl: attempt(function () {
           return new Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -917,7 +948,7 @@
     };
     rec(env, 'q0_motori', out);
     env.ui.answer('q0', 'Chromium ' + (out.chromium || '?') + ' · Tizen ' + (out.tizen.ok ? out.tizen.vlera : '?') +
-      ' · ' + out.ekrani + ' · ' + out.origjina, 'info');
+      ' · ' + out.ekrani + ' · ' + out.origjina + ' · RAM ' + (out.kujtesa.gjithsejMB.ok ? out.kujtesa.gjithsejMB.vlera + ' MB' : '?'), 'info');
     done();
   }
 
@@ -969,7 +1000,7 @@
       var text = d.ok
         ? 'DUID ' + d.vlera.gjatesia + ' shenja (' + d.vlera.shenjat + '), gjurma ' + String(d.vlera.fingerprint).slice(0, 8) + '…, ' + d.meNisjenEMeparshme
         : 'DUID: ' + d.gabim;
-      if (out.serveri && d.ok) text += ' · raportet e mëparshme: ' + out.serveri.teNjejta + ' të njëjta, ' + out.serveri.teNdryshme + ' të ndryshme';
+      if (out.serveri && d.ok) text += ' · te serveri: ' + out.serveri.teNjejta + ' të njëjta, ' + out.serveri.teNdryshme + ' të ndryshme';
       text += ' · ' + (out.modeliIVertete.ok ? out.modeliIVertete.vlera : '?') + ' · fw ' + (out.firmware.ok ? out.firmware.vlera : '?');
       env.ui.answer('q7', text, d.ok && d.vlera.fingerprint ? 'ok' : 'jo');
     }
@@ -997,6 +1028,24 @@
     });
   }
 
+  /**
+   * Pyetja 8, përditësimi: te `tizen install` mbi një app ekzistues, dokumenti i Samsung-ut thotë se versioni i vjetër
+   * çinstalohet vetë. Nëse bashkë me të ikin edhe të dhënat, çdo përditësim i player-it do kërkonte çiftim të ri. Ora e
+   * paketimit (`config.js`) e dallon paketën e re nga një rindezje; kur `localStorage` është bosh, TV-në e njeh serveri.
+   */
+  function packageHistory(env) {
+    var built = env.config.paketuar || null;
+    var previous = storeGet(env, 'sam002.paketa');
+    var known = env.report.results.q7_identiteti && env.report.results.q7_identiteti.serveri;
+    if (built) storeSet(env, 'sam002.paketa', built);
+    return {
+      ndertuar: built,
+      eMeparshme: previous,
+      teDhenat: previous !== null ? (previous === built ? 'e njëjta paketë' : 'MBIJETUAN')
+        : known && known.teNjejta > 0 ? 'HUMBËN' : 'instalim i parë',
+    };
+  }
+
   function stepLaunch(env, done) {
     var nowIso = new Date(env.now()).toISOString();
     var count = parseInt(storeGet(env, 'sam002.nisjet') || '0', 10) + 1;
@@ -1011,6 +1060,7 @@
       eMeparshme: previous,
       oreNgaEPara: first ? round1((env.now() - Date.parse(first)) / 3600000) : 0,
       localStorage: persisted ? 'shkruan' : 'refuzon',
+      paketa: packageHistory(env),
       appControl: attempt(function () {
         var requested = env.tizen.application.getCurrentApplication().getRequestedAppControl();
         var control = requested && requested.appControl;
@@ -1019,10 +1069,161 @@
     };
     env.report.nisja = { nr: count, ePara: out.ePara };
     rec(env, 'q8_nisja', out);
+    var kept = out.paketa.teDhenat;
     env.ui.answer('q8', 'nisja #' + count + (previous ? ', e mëparshmja ' + previous : ', e para') +
-      ', ' + out.oreNgaEPara + ' orë nga e para', 'info');
+      ', ' + out.oreNgaEPara + ' orë nga e para' +
+      (kept === 'MBIJETUAN' || kept === 'HUMBËN' ? ' · paketë e re: të dhënat e të vjetrës ' + kept : ''), 'info');
     sendEvent(env, { lloji: 'nisja', nisja: count, ePara: out.ePara, eMeparshme: previous, regjimi: env.report.mode }, function () {
       done();
+    });
+  }
+
+  /** Rrjeti sipas TV-së. Një laptop i fikur nuk është «pa internet». */
+  function networkState(env, cb) {
+    var nav = (env.window && env.window.navigator) || {};
+    var out = { lloji: null, onLine: typeof nav.onLine === 'boolean' ? nav.onLine : null };
+    tizenAsync(env, 5000, function (ok, fail) {
+      env.tizen.systeminfo.getPropertyValue('NETWORK', ok, fail);
+    }, function (r) {
+      if (r.ok && r.vlera) out.lloji = String(r.vlera.networkType);
+      else out.gabim = r.gabim || 'bosh';
+      out.paRrjet = out.lloji === 'NONE' || out.onLine === false;
+      cb(out);
+    });
+  }
+
+  /**
+   * Pyetja 11: a hapet app-i pa internet, me `use.network` = `false`. Kur ndodh, serveri nuk e sheh, ndaj nisja ruhet në TV
+   * dhe çdo raport i mëvonshëm i mban të gjitha. Krahasimi është «hello Tizen», që e ka cilësimin të parazgjedhur.
+   */
+  function stepOffline(env, done) {
+    var past = parseJson(storeGet(env, 'sam002.paServer')) || [];
+    networkState(env, function (net) {
+      var i;
+      var last = null;
+      if (!env.state.serverOk) {
+        past.push({ nisja: env.report.nisja.nr, koha: new Date(env.now()).toISOString(), paRrjet: net.paRrjet, lloji: net.lloji, onLine: net.onLine });
+        past = past.slice(-50);
+        storeSet(env, 'sam002.paServer', JSON.stringify(past));
+      }
+      for (i = 0; i < past.length; i += 1) if (past[i].paRrjet) last = past[i];
+      rec(env, 'q11_pa_internet', { serveri: !!env.state.serverOk, rrjeti: net, nisjetPaServer: past });
+      var network = net.lloji || 'onLine: ' + net.onLine;
+      if (!env.state.serverOk && net.paRrjet) {
+        env.ui.answer('q11', 'U HAP pa rrjet (' + network + ') në ' + clockText(env) + '. Nisja u ruajt; e mban raporti i radhës', 'ok');
+      } else if (last) {
+        env.ui.answer('q11', 'PO: u hap pa rrjet te nisja #' + last.nisja + ', ' + last.koha, 'ok');
+      } else if (!env.state.serverOk) {
+        env.ui.answer('q11', 'serveri nuk u arrit, por TV-ja ka rrjet (' + network + '): kjo nuk e provon', 'pyetje');
+      } else {
+        env.ui.answer('q11', 'ende pa provë: hiqe TV-në nga rrjeti dhe hape app-in (udhëzuesi, § 3)', 'pyetje');
+      }
+      done();
+    });
+  }
+
+  /**
+   * Pyetja 7, token-i. Sot player-i e ruan te `wgt-private`; `tizen.keymanager` është vendi i Tizen-it për një sekret, dhe
+   * ADR-018 (vendimi 6) e pret këtë matje. Provohen pikërisht veprimet e adapterit. Zëvendësimi është më i dyshimti:
+   * referenca nuk thotë ç'ndodh kur emri ekziston. Një vlerë mbetet aty, që nisja e radhës të matë mbijetesën.
+   */
+  function stepKeys(env, done) {
+    var km = env.tizen && env.tizen.keymanager;
+    var PROBE = 'sam002.prove';
+    var KEPT = 'sam002.mbijetesa';
+    var out = {};
+    if (!km || typeof km.saveData !== 'function') {
+      rec(env, 'q7_celesat', { gabim: 'tizen.keymanager mungon' });
+      env.ui.answer('q7k', 'tizen.keymanager mungon: token-i mbetet te wgt-private', 'jo');
+      done();
+      return;
+    }
+    function read(name) {
+      return attempt(function () {
+        return String(km.getData({ name: name }));
+      });
+    }
+    function remove(name) {
+      return attempt(function () {
+        km.removeData({ name: name });
+        return true;
+      });
+    }
+    function save(name, value, cb) {
+      tizenAsync(env, 10000, function (ok, fail) {
+        km.saveData(name, value, null, ok, fail);
+      }, cb);
+    }
+    /** «po», ose arsyeja: callback-u i suksesit nuk mjafton, vlera duhet të lexohet mbrapsht. */
+    function saved(name, value, cb) {
+      save(name, value, function (r) {
+        if (!r.ok) {
+          cb('jo: ' + r.gabim);
+          return;
+        }
+        var back = read(name);
+        cb(back.ok && back.vlera === value ? 'po' : back.ok ? 'jo: u pranua, por mbeti vlera e vjetër' : 'jo: ' + back.gabim);
+      });
+    }
+
+    var expected = storeGet(env, 'sam002.celesi');
+    var kept = read(KEPT);
+    if (kept.ok) {
+      out.mbijetesa = expected === null ? 'PO, edhe pse localStorage u fshi' : expected === kept.vlera ? 'PO, nga nisja e mëparshme' : 'NDRYSHOI';
+    } else {
+      out.mbijetesa = expected === null ? 'asgjë për të krahasuar' : 'JO: ' + kept.gabim;
+    }
+
+    function finish() {
+      rec(env, 'q7_celesat', out);
+      var works = out.ruan === 'po' && out.lexon === 'po' && out.fshin === 'po' && (out.zevendeson === 'po' || out.zevendesonPasFshirjes === 'po');
+      var lost = out.mbijetesa.indexOf('JO') === 0 || out.mbijetesa === 'NDRYSHOI';
+      env.ui.answer('q7k', (works ? 'ruan, lexon dhe fshin' + (out.zevendeson === 'po' ? ', zëvendëson' : ', zëvendëson vetëm pas fshirjes')
+        : 'nuk mjafton: ruan ' + out.ruan + ', fshin ' + (out.fshin || '—')) + ' · mbijetesa: ' + out.mbijetesa, works && !lost ? 'ok' : 'jo');
+      done();
+    }
+
+    function keep() {
+      if (kept.ok) {
+        storeSet(env, 'sam002.celesi', kept.vlera);
+        finish();
+        return;
+      }
+      var value = 'matje-' + env.runId;
+      save(KEPT, value, function (r) {
+        if (r.ok) storeSet(env, 'sam002.celesi', value);
+        else out.lenaPerMbijetese = r.gabim;
+        finish();
+      });
+    }
+
+    function removed() {
+      var r = remove(PROBE);
+      out.fshin = !r.ok ? 'jo: ' + r.gabim : read(PROBE).ok ? 'jo: vlera lexohet ende' : 'po';
+      keep();
+    }
+
+    remove(PROBE);
+    save(PROBE, 'nje', function (r) {
+      out.ruan = r.ok ? 'po' : 'jo: ' + r.gabim;
+      if (!r.ok) {
+        finish();
+        return;
+      }
+      var back = read(PROBE);
+      out.lexon = back.ok ? (back.vlera === 'nje' ? 'po' : 'jo: vlerë tjetër') : 'jo: ' + back.gabim;
+      saved(PROBE, 'dy', function (verdict) {
+        out.zevendeson = verdict;
+        if (verdict === 'po') {
+          removed();
+          return;
+        }
+        remove(PROBE);
+        saved(PROBE, 'dy', function (after) {
+          out.zevendesonPasFshirjes = after;
+          removed();
+        });
+      });
     });
   }
 
@@ -1041,12 +1242,14 @@
       var probe = readText(env, DIR + '/mbijetesa.txt');
       out.skedariIVogel = probe.ok ? { ekziston: true, iPaprekur: probe.vlera.indexOf(probeRun + ' ') === 0 } : { ekziston: false, gabim: probe.gabim };
     } else {
-      out.skedariIVogel = { kapercyer: 'asnjë suitë e plotë më parë' };
+      // Skedarët dhe `localStorage` janë dy vende: një përditësim mund ta fshijë njërin dhe ta lërë tjetrin.
+      out.skedariIVogel = { kapercyer: 'asnjë suitë e plotë më parë', mbetiNgaParaInstalimi: exists(env, DIR + '/mbijetesa.txt') };
     }
     var saved = parseJson(storeGet(env, 'sam002.shkarkimi'));
     function finish() {
       rec(env, 'q2_mbijetesa', out);
       if (!saved) {
+        if (out.skedariIVogel.mbetiNgaParaInstalimi) env.ui.answer('q2', 'skedarët e instalimit të mëparshëm MBETËN, edhe pse localStorage u fshi', 'info');
         done();
         return;
       }
@@ -1117,7 +1320,12 @@
     var missingSyntax = [];
     var missingApis = [];
     var i;
-    for (i = 0; i < SYNTAX.length; i += 1) {
+    // Kontrolli: kur platforma e ndal vetë `new Function`, çdo rresht do dilte «mungon» dhe motori do dukej i vjetër.
+    var control = attempt(function () {
+      return typeof new w.Function('return 1');
+    });
+    if (!control.ok) syntax.kapercyer = 'new Function u ndal: ' + control.gabim;
+    for (i = 0; control.ok && i < SYNTAX.length; i += 1) {
       var compiled = attempt(function () {
         return typeof new w.Function(SYNTAX[i][1]);
       });
@@ -1143,8 +1351,9 @@
       }),
     };
     rec(env, 'q9_js', out);
-    env.ui.answer('q9js', 'sintaksë që mungon: ' + (missingSyntax.length ? missingSyntax.join(', ') : 'asnjë') +
-      ' · API që mungojnë: ' + (missingApis.length ? missingApis.join(', ') : 'asnjë'), 'info');
+    env.ui.answer('q9js', (control.ok ? 'sintaksë që mungon: ' + (missingSyntax.length ? missingSyntax.join(', ') : 'asnjë')
+      : 'sintaksa: UNRESOLVED, ' + syntax.kapercyer) +
+      ' · API që mungojnë: ' + (missingApis.length ? missingApis.join(', ') : 'asnjë'), control.ok ? 'info' : 'pyetje');
     done();
   }
 
@@ -1876,6 +2085,8 @@
       out.meZe = { skedari: 'h264-1080p.mp4', maksimumi: maxConcurrent(rounds), raundet: rounds };
       function finish() {
         out.maxConcurrentVideos = out.meZe.maksimumi;
+        // Krahasohet me `q0_motori.kujtesa`: sa mbeti pas videove, me të njëjtin app hapur.
+        out.kujtesa = memory(env);
         rec(env, 'q6_dekoderat', out);
         env.ui.answer('q6', 'H.264 1080p njëkohësisht: ' + out.meZe.maksimumi + (out.paZe ? ' (pa zë: ' + out.paZe.maksimumi + ')' : '') +
           ' nga ' + max + ' të provuara', out.meZe.maksimumi > 0 ? 'ok' : 'jo');
@@ -2178,6 +2389,8 @@
       withDeadline(env, 'Serveri i provës', 30000, stepPing),
       withDeadline(env, 'Identiteti (7)', 60000, stepIdentity),
       withDeadline(env, 'Nisja (8)', 30000, stepLaunch),
+      withDeadline(env, 'Hapja pa internet (11)', 30000, stepOffline),
+      withDeadline(env, 'Key Manager (7)', 60000, stepKeys),
       withDeadline(env, 'Mbrojtësi i ekranit (10)', 30000, stepScreenSaver),
       withDeadline(env, 'Mbijetesa e skedarëve (1, 2)', 60000, stepSurvival),
     ], function () {
@@ -2209,6 +2422,8 @@
       engine: stepEngine,
       identity: stepIdentity,
       launch: stepLaunch,
+      offline: stepOffline,
+      keys: stepKeys,
       screenSaver: stepScreenSaver,
       survival: stepSurvival,
       js: stepJs,

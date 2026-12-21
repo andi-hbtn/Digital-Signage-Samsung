@@ -40,3 +40,13 @@ export function run(command, args, options = {}) {
   }
   return result.status ?? 1;
 }
+
+/**
+ * Gjendja e një TV-je sipas `sdb devices`: `device` kur është gati, `offline`, `unauthorized` ose `locked` kur jo, dhe
+ * `null` kur nuk është fare në listë.
+ */
+export function deviceState(target) {
+  const { stdout } = spawnSync(sdbCli(), ['devices'], { encoding: 'utf8' });
+  const rows = String(stdout ?? '').split('\n').map((line) => line.trim().split(/\s+/));
+  return rows.find(([serial]) => serial === target)?.[1] ?? null;
+}

@@ -2,9 +2,10 @@
 
 TypeScript 5 · Vite · Vitest · ES2015 bundle · no UI framework · Tizen Web Application (`.wgt`)
 
-**State (2026-12-17):** the skeleton exists (SAM-003): build, pin, gate and packaging tools. Storage is
-written (SAM-006, `src/platform/tizen/storage.ts`) and passes LG's conformance suite against a fake
-`tizen` global; what the real TV does is still SAM-002's to measure. Identity and secrets are written
+**State (2026-12-20):** build, pin, gate, packaging and installation tools, and one adapter: storage
+(SAM-006, `src/platform/tizen/storage.ts`), identity, screen saver and clock. It passes LG's conformance
+suite against a fake `tizen` global, and the built player passes 17 simulator scenarios (SAM-007,
+SAM-021); what the real TV does is still SAM-002's to measure. Identity and secrets are written
 too (SAM-005, `src/platform/tizen/identity.ts`), and LG's real `ActivationController` pairs, restarts
 and recovers from a `409` over them in the tests. The decision is ADR-018; the research behind
 every platform fact below is `docs/teknologjia-tizen.md`.
@@ -30,7 +31,7 @@ Digital-Signage-Samsung/          (this repository)
 ├─ tools/                         build · check-core · check-syntax · package (.wgt) · sssp-config · install
 │                                 measure-server · measure-media · package-measure (SAM-002)
 ├─ measure/hello/                 SAM-001: proves the sign → install → launch chain (ES5, no build)
-├─ measure/sam002/                SAM-002: the ten questions, with the adapter's own Tizen calls (ES5, no build)
+├─ measure/sam002/                SAM-002: the eleven questions, with the adapter's own Tizen calls (ES5, no build)
 ├─ tests/                         pin, boundary rule, .wgt checks, adapter
 ├─ core.lock                      the LG commit this repository is verified against
 └─ certs/                         NOT in git — author.p12, distributor.p12, profile
@@ -72,7 +73,7 @@ the Tizen adapter has no reason to lower it.
 | Identity | `samsung-<UUID v4>`, file + `localStorage`; the DUID is **not read** until SAM-002 proves it stable. Model from `webapis.productinfo.getRealModel()`, version `Tizen <platform.version>` from `systeminfo`, ≤30 characters | the same |
 | Secrets | plain file in `wgt-private/secrets`, mirrored in `localStorage` (ADR-005 amendment). A stale copy never wins a read: a failed file write deletes the old file, a failed `clear` rejects | the same |
 | Verification | `digest`: SHA-256 in JavaScript over the file, in 64 KB reads, yielding after 8 ms of work (`sha256.ts`, SAM-017) | the same, unused while `localMedia` is `false` |
-| Clock / timezone | `Date.now()` and the engine's `Intl` zone. The zone only labels the device record: each schedule carries its own in the manifest. `tizen.time.getLocalTimezone()` exists, but its format is not documented; SAM-002 records both | the same |
+| Clock / timezone | `Date.now()`, and the zone from `tizen.time.getLocalTimezone()`, then `Intl`, then `UTC` (`timezone.ts`, SAM-021). The zone only labels the device record: each schedule carries its own in the manifest. SAM-002 records both values | the same |
 | Auto-launch | the panel launches the Custom App | none known; "Autorun Last App" `UNRESOLVED` |
 | Self-update | the panel re-fetches when `sssp_config.xml` `<ver>` rises | none |
 | Power / reboot | Samsung Product API, partner certificate, later phase | none |
@@ -134,6 +135,9 @@ API_BASE_URL=https://… npm run build:tv && npm run package:tv              # �
 npm run install:tv -- --target <ip>[:26101]        # sdb connect + tizen install + tizen run
 ```
 
+- `config.xml` sets `use.network=false`, `floating.navigation=false`, `devel.api.version=5.0`,
+  `pointing-device-support="disable"` and an `<icon>`; `tools/wgt-checks.mjs` refuses a package without
+  them (SAM-021, sources in `docs/teknologjia-tizen.md`).
 - The package id is **`ABSignage1`** (10 alphanumeric characters), the application id
   `ABSignage1.Player`. It is never changed afterwards: an installed app is updated only by a package
   with the same id **and** the same author certificate.

@@ -2,6 +2,18 @@
 
 The operational index: what is done, what is measured, what is blocked. Newest first.
 
+**SAM-021 DONE: rishikimi i plotë** (2026-12-20, dega `sam-021-rishikimi`). **7/21 task-e, 33,3 %.**
+- Paketa: `use.network=false` (pa të, TV-ja nuk e hap player-in pa internet), ikona 512×423, pa shigjetë miu dhe pa menu
+  lundruese. `wgt-checks.mjs` refuzon një paketë pa to; app-i i matjes duhet t'i ketë njësoj.
+- Adapteri: zona orare nga `tizen.time`; dy gara te ruajtja; afati i shkarkimit pas fundit; `appcommon` brenda `try`.
+- `install:tv` ndalet me listën e kontrollit kur TV-ja nuk lidhet (`sdb connect` kthen 0 edhe kur dështon).
+- App-i i matjes 0.2.0: pyetja 11 (hapja pa internet), Key Manager, kujtesa, historiku i paketës.
+- Te bërthama, te LG-ja: **LG-049** (pa rrjet zona provonte 259 herë në sekondë), **LG-050** (imazhi faturohet kur duket),
+  **LG-051**, **LG-052** (asnjë sfond mes dy imazheve). Pin-i te commit-i i ri.
+- Simulatori: 17 prova; tri të reja (`mengjesi`, `format-i-panjohur`, `ekran-fhd`).
+- Faktet e reja me burimin te `docs/teknologjia-tizen.md`: kujtesa 120 MB, ekrani 1920×1080 ose 1280×720, rrjeti pas zgjimit.
+- Rruga e punës: degë → push → Pull Request → merge në GitHub → `git pull` (`.claude/workflow.md`).
+
 **SAM-001: CLI-ja, paketa e parë dhe roja e autorit** (2026-12-20, dega `sam-016-puna-pa-tv`). 3 nga 5 kritere.
 - Tizen CLI 2.5.25 dhe `sdb` 4.2.25 te `~/tizen-studio`. `tizen package` nuk i ndryshon skedarët tanë.
 - `package.mjs` pranonte çdo autor. Tani krahason me `config/author-certificate.sha256`, që shënohet pas firmës së parë

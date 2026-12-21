@@ -171,7 +171,7 @@ function throttle(bytesPerSecond) {
   });
 }
 
-/** `/player/*` dhe mediat. Çiftimi miratohet te pyetja e parë për gjendjen. */
+/** `/player/*` dhe mediat. Çiftimi miratohet te pyetja e parë për gjendjen, përveçse kur `hold` e mban pezull. */
 export async function startPlatform(library, content) {
   let published = null;
   /** Një version i ri i një skedari e zë vendin e të vjetrit; të tjerët mbeten. */
@@ -180,6 +180,7 @@ export async function startPlatform(library, content) {
   /** Lejet e luajtjeve (TASK-848). Serveri i vërtetë i firmos; këtu mbahen mend, dhe vlejnë njësoj. */
   const permits = new Map();
   let blocked = false;
+  let held = false;
   let refusedUpTo = 0;
   const known = new Set();
   let downloadBytesPerSecond = Infinity;
@@ -203,7 +204,7 @@ export async function startPlatform(library, content) {
     }
     if (path.endsWith('/status') && path.startsWith('/player/enroll/')) {
       if (!device) return reply(response, 404, {});
-      device.status = blocked ? 'SUSPENDED' : 'ACTIVATED';
+      device.status = blocked ? 'SUSPENDED' : held ? 'PENDING' : 'ACTIVATED';
       return reply(response, 200, { deviceId: device.deviceId, activationStatus: device.status, name: 'Simulator', suspendedBy: blocked ? 'DEVICE' : null });
     }
     if (path === '/player/session') {
@@ -262,6 +263,10 @@ export async function startPlatform(library, content) {
     return Date.parse(event.playedAt) < permit.issuedAt - 300_000 ? 'luajtja është më e vjetër se leja' : null;
   }
 
+  /**
+   * Imazhet mbahen nga kujtesa e shfletuesit me të njëjtin header si te serveri (`security-headers.ts`). Videoja jo:
+   * motori i TV-së e merr vetë nga rrjeti në çdo nisje, si u mat te LG 55NANO763QA (LG-034).
+   */
   function sendMedia(request, response, file) {
     if (!existsSync(file)) return reply(response, 404);
     const size = statSync(file).size;
@@ -273,6 +278,7 @@ export async function startPlatform(library, content) {
       'Content-Type': type,
       'Content-Length': end - start + 1,
       'Accept-Ranges': 'bytes',
+      'Cache-Control': type.startsWith('video/') ? 'no-store' : 'public, max-age=31536000, immutable',
       ...(range ? { 'Content-Range': `bytes ${start}-${end}/${size}` } : {}),
     });
     const source = createReadStream(file, { start, end });
@@ -297,6 +303,8 @@ export async function startPlatform(library, content) {
     expirePermits: () => permits.forEach((permit) => (permit.valid = false)),
     /** Çdo sesion i dhënë refuzohet me `401`, si kur ndërrohet sekreti i serverit. I riu pranohet. */
     forgetSessions: () => (refusedUpTo = seen.sessions),
+    /** Askush nuk e ka shkruar ende kodin te paneli. */
+    hold: (value) => (held = value),
     /** Pajisja pezullohet nga paneli, ose lirohet. */
     block: (value) => (blocked = value),
     networkDown: stop,

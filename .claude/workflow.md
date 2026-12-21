@@ -68,3 +68,13 @@ Steps 2–3 happen in the **same change** as the code.
   `sam-0xx-<fjalë>`. Stage explicit paths, never `git add -A` / `git add .`.
 - `git status --short | grep '^ D'` before every commit.
 - Commit only after the gate passes. Don't push unless asked.
+
+### From branch to `main` (owner, 2026-12-20)
+
+1. The owner pushes the branch: `git push -u origin <branch>`.
+2. On GitHub: **Pull Request** from the branch into `main`, then **Merge**.
+3. Locally: `git checkout main && git pull`, then the next branch starts from that `main`.
+
+Order across repositories: `digital-signage` first (contracts, server), then `Digital-Signage-LG` (the core), then this
+one, whose `core.lock` names an LG commit. For an LG branch, use **«Create a merge commit»**: squash and rebase create new
+commits, and the pin would name one that `main` does not contain. After merging LG, run `git pull --no-rebase` there.

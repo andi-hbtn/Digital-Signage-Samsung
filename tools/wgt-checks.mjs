@@ -72,8 +72,38 @@ export function privilegesOf(xml) {
   return [...new Set(names)].sort();
 }
 
+/** `<tizen:metadata>` dhe atributet e `<tizen:setting>`, si emër → vlerë. */
+export function settingsOf(xml) {
+  const metadata = [...xml.matchAll(/<tizen:metadata\s+key="([^"]*)"\s+value="([^"]*)"/g)].map((match) => [match[1], match[2]]);
+  const setting = /<tizen:setting\b[^>]*>/.exec(xml)?.[0] ?? '';
+  return new Map([...metadata, ...[...setting.matchAll(/\s([\w-]+)="([^"]*)"/g)].map((match) => [match[1], match[2]])]);
+}
+
 /**
- * `config.xml` i paketës, kundrejt asaj që ky repo pret.
+ * Cilësimet që player-i i kërkon nga TV-ja (SAM-021). Asnjë mjet nuk ankohet kur njëra mungon: sjellja e gabuar
+ * shihet vetëm te ekrani, dhe për të parën vetëm ditën kur ikën interneti.
+ */
+const PLAYER_SETTINGS = [
+  ['http://samsung.com/tv/metadata/use.network', 'false', 'TV-ja e kontrollon rrjetin para hapjes, dhe pa internet player-i mund të mos hapet'],
+  ['http://samsung.com/tv/metadata/floating.navigation', 'false', 'nga Tizen 8.0, një maus i lidhur nxjerr menunë lundruese mbi përmbajtjen'],
+  ['http://samsung.com/tv/metadata/devel.api.version', REQUIRED_VERSION, 'Samsung-u kërkon versionin e API-së që përdor app-i'],
+  ['pointing-device-support', 'disable', 'një maus i lidhur nxjerr kursorin mbi përmbajtjen'],
+  ['background-support', 'disable', 'Samsung-u nuk e lejon vlerën tjetër'],
+  ['context-menu', 'disable', 'menuja e shfletuesit mund të dalë mbi përmbajtjen'],
+];
+
+function checkPlayerSettings(xml) {
+  const settings = settingsOf(xml);
+  const problems = PLAYER_SETTINGS.filter(([name, value]) => settings.get(name) !== value).map(([name, value, why]) =>
+    settings.has(name) ? `${name}="${settings.get(name)}", duhet "${value}": ${why}` : `mungon ${name}="${value}": ${why}`,
+  );
+  if (!/<icon\s+src="[^"]+"/.test(xml)) problems.push('`<icon src="…"/>` mungon: lista e app-eve e TV-së nuk tregon logon');
+  return problems;
+}
+
+/**
+ * `config.xml` i paketës, kundrejt asaj që ky repo pret. Cilësimet e player-it kontrollohen vetëm për player-in:
+ * app-et e matjes krahasohen me të te `tools/package-measure.mjs`.
  *
  * Kontrolli është me shprehje, jo me parser XML, me qëllim: forma vjen nga `config/config.xml` i këtij
  * repo-ja, jo nga bota, dhe një parser do ishte varësia e parë e mjeteve vetëm për këtë.
@@ -112,21 +142,26 @@ export function checkConfigXml(xml, { expectedVersion, identity = PLAYER_IDENTIT
   if (!/<access\s+origin="\*"/.test(xml)) {
     problems.push('`<access origin="*">` mungon — kërkesat drejt API-s bllokohen në heshtje');
   }
+  if (identity === PLAYER_IDENTITY) problems.push(...checkPlayerSettings(xml));
   return problems;
 }
 
+const RELATIVE_FILE = /["'`(]\.\/([\w./-]+\.\w+)["'`)]/g;
+/** Te `config.xml` emrat shkruhen pa `./`. */
+const CONFIG_FILE = /<(?:icon|content)\s+src="([^"]+)"/g;
+
 /**
- * Çdo skedar që player-i kërkon me shteg relativ duhet të jetë në paketë.
+ * Çdo skedar që player-i ose `config.xml` kërkon duhet të jetë në paketë.
  *
  * Bërthama e LG-së kërkon asete që rrinë jashtë `src/` (`public/`). Një që mungon nuk e rrëzon build-in:
  * del si ikonë imazhi të prishur në ekranin e klientit (SAM-020, vula e markës).
  *
- * `names`: emrat te paketa. `texts`: `{ emri: përmbajtja }` e skedarëve `.html` dhe `.js`.
+ * `names`: emrat te paketa. `texts`: `{ emri: përmbajtja }` e `config.xml` dhe e skedarëve `.html` dhe `.js`.
  */
 export function checkBundledAssets(names, texts) {
   const present = new Set(names);
   return Object.entries(texts).flatMap(([file, text]) => {
-    const asked = [...text.matchAll(/["'`(]\.\/([\w./-]+\.\w+)["'`)]/g)].map((match) => match[1]);
+    const asked = [...text.matchAll(file === 'config.xml' ? CONFIG_FILE : RELATIVE_FILE)].map((match) => match[1]);
     return [...new Set(asked)]
       .filter((name) => !present.has(name))
       .map((name) => `${file} kërkon «./${name}», që nuk është në paketë`);

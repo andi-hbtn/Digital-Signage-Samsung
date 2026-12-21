@@ -9,8 +9,8 @@
  * - një `.js` që nuk lexohet si ES5. Motori i vjetër do e hidhte gjithë skriptin, dhe ekrani bosh do
  *   lexohej «TV-ja nuk e mban app-in»;
  * - ID, emër ose dysheme të ndryshme nga `tools/measure-apps.mjs`;
- * - privilegje të ndryshme nga ato të player-it (vetëm SAM-002): një matje me më shumë të drejta jep
- *   përgjigje që player-i nuk i merr dot;
+ * - privilegje ose cilësime të ndryshme nga ato të player-it (vetëm SAM-002): një matje me më shumë të drejta
+ *   jep përgjigje që player-i nuk i merr dot;
  * - `--server` që mungon, ose që te TV-ja tregon te vetë TV-ja (`localhost`).
  *
  * Pastaj verifikohet `.wgt`-ja e prodhuar, si te `tools/package.mjs`: një e refuzuar riemërtohet.
@@ -27,7 +27,7 @@ import { runInNewContext } from 'node:vm';
 import { parse } from 'acorn';
 import { MEASURE_APPS, stageDir, wgtDir } from './measure-apps.mjs';
 import { run, tizenCli } from './tizen-cli.mjs';
-import { checkConfigXml, privilegesOf, readZip } from './wgt-checks.mjs';
+import { checkConfigXml, privilegesOf, readZip, settingsOf } from './wgt-checks.mjs';
 
 const isLoopback = (host) =>
   host === 'localhost' || host.endsWith('.localhost') || host.startsWith('127.') || host === '0.0.0.0' || host === '[::1]' || host === '[::]';
@@ -62,12 +62,18 @@ export function checkApiUrl(value) {
 
 /**
  * `config.js` i paketës: numrat nga shablloni (një vend i vetëm), adresat nga komanda. URL-të kalojnë nga
- * `new URL(…).href`, pra ASCII; `JSON.stringify` mbyll thonjëzat.
+ * `new URL(…).href`, pra ASCII; `JSON.stringify` mbyll thonjëzat. `paketuar` i thotë app-it nëse kjo nisje është e një
+ * pakete të re mbi të vjetrën (pyetja 8: a mbijetojnë të dhënat një përditësim).
  */
-export function configJs(template, { serverUrl, apiUrl = '' }) {
+export function configJs(template, { serverUrl, apiUrl = '', builtAt = new Date().toISOString() }) {
   const context = { window: {} };
   runInNewContext(template, context);
-  const config = { ...context.window.SAM002_CONFIG, serverUrl: new URL(serverUrl).origin, apiUrl: apiUrl ? new URL(apiUrl).href : '' };
+  const config = {
+    ...context.window.SAM002_CONFIG,
+    serverUrl: new URL(serverUrl).origin,
+    apiUrl: apiUrl ? new URL(apiUrl).href : '',
+    paketuar: builtAt,
+  };
   const lines = Object.entries(config).map(([key, value]) => `  ${key}: ${JSON.stringify(value)}`);
   return [
     '/* Shkruar nga tools/package-measure.mjs. Shablloni: measure/sam002/config.js. */',
@@ -88,7 +94,10 @@ export function es5Problems(code, label) {
   }
 }
 
-/** `config.xml` i matjes: identiteti nga regjistri, dhe (për SAM-002) privilegjet e player-it. */
+/**
+ * `config.xml` i matjes: identiteti nga regjistri, dhe (për SAM-002) privilegjet dhe cilësimet e player-it. «Hello»
+ * mban vlerat e parazgjedhura të TV-së: është krahasimi që tregon çfarë ndryshojnë ato të player-it (pyetja 11).
+ */
 export function checkMeasureConfigXml(xml, app, playerXml) {
   const version = /<widget\b[^>]*\sversion="([^"]*)"/.exec(xml)?.[1] ?? '';
   const problems = checkConfigXml(xml, { expectedVersion: version, identity: app });
@@ -97,6 +106,11 @@ export function checkMeasureConfigXml(xml, app, playerXml) {
     const player = privilegesOf(playerXml);
     for (const name of player) if (!mine.includes(name)) problems.push(`mungon privilegji i player-it: ${name}`);
     for (const name of mine) if (!player.includes(name)) problems.push(`privilegj që player-i nuk e ka: ${name}`);
+    const [own, wanted] = [settingsOf(xml), settingsOf(playerXml)];
+    const shown = (settings, name) => (settings.has(name) ? `"${settings.get(name)}"` : 'mungon');
+    for (const name of new Set([...wanted.keys(), ...own.keys()])) {
+      if (own.get(name) !== wanted.get(name)) problems.push(`cilësimi ${name}: ${shown(own, name)}, te player-i ${shown(wanted, name)}`);
+    }
   }
   return problems;
 }

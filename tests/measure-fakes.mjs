@@ -14,6 +14,59 @@ export const htmlIds = [...html.matchAll(/\sid="([^"]+)"/g)].map((match) => matc
 /** Klasat e faqes, që testi të shohë nëse matësi i fshin. */
 const pageClasses = new Map([...html.matchAll(/\sid="([^"]+)" class="([^"]*)"/g)].map((match) => [match[1], match[2]]));
 
+const agent = (tizen, engine) =>
+  `Mozilla/5.0 (SMART-TV; LINUX; Tizen ${tizen}) AppleWebKit/537.36 (KHTML, like Gecko) ${engine}/${tizen} TV Safari/537.36`;
+/**
+ * Agjentët zyrtarë të TV-ve: https://developer.samsung.com/smarttv/develop/guides/fundamentals/retrieving-platform-information.html
+ * (lexuar më 2026-12-20). Asnjëri nuk e shkruan fjalën `Chrome`, dhe Tizen 5.0 nuk e jep fare numrin e motorit.
+ */
+export const OFFICIAL_AGENTS = [
+  ['10.0', agent('10.0', '130.0.6723.116'), 130],
+  ['9.0', agent('9.0', '120.0.6099.5'), 120],
+  ['8.0', agent('8.0', '108.0.5359.1'), 108],
+  ['7.0', agent('7.0', '94.0.4606.31'), 94],
+  ['6.5', agent('6.5', '85.0.4183.93'), 85],
+  ['6.0', agent('6.0', '76.0.3809.146'), 76],
+  ['5.5', agent('5.5', '69.0.3497.106.1'), 69],
+  ['5.0', agent('5.0', 'Version'), 63],
+];
+const agentOf = (tizen) => OFFICIAL_AGENTS.find(([version]) => version === tizen)[1];
+
+/**
+ * `tizen.keymanager` sipas referencës: `saveData` përgjigjet më vonë, të tjerat në vend. Çfarë ndodh kur emri ekziston
+ * referenca nuk e thotë, ndaj provohen të tria: `mbishkruan`, `refuzon`, dhe `hesht` (thotë «po» dhe mban të vjetrën).
+ */
+export function createFakeKeyManager({ onExisting = 'mbishkruan' } = {}) {
+  const values = new Map();
+  let later = (fn) => fn();
+  const missing = (name) => Object.assign(new Error(`nuk ekziston: ${name}`), { name: 'NotFoundError' });
+  return {
+    values,
+    setDefer(next) {
+      later = next;
+    },
+    api: {
+      saveData(name, data, password, ok, fail) {
+        later(() => {
+          if (values.has(name) && onExisting === 'refuzon') {
+            fail({ name: 'UnknownError', message: 'alias ekziston' });
+            return;
+          }
+          if (!values.has(name) || onExisting === 'mbishkruan') values.set(name, data);
+          ok();
+        });
+      },
+      getData({ name }) {
+        if (!values.has(name)) throw missing(name);
+        return values.get(name);
+      },
+      removeData({ name }) {
+        if (!values.delete(name)) throw missing(name);
+      },
+    },
+  };
+}
+
 /** Matësi si modul, për funksionet e pastra dhe hapat një nga një. */
 export function loadMeasure() {
   const context = createContext({ module: { exports: {} } });
@@ -74,12 +127,21 @@ export function createClock(start = Date.UTC(2026, 11, 18, 9)) {
 }
 
 /** `env` për një hap të vetëm: `tizen`-i i rremë, ora virtuale, dhe çdo shkrim në ekran i regjistruar. */
-export function createStepEnv({ download, store = createFakeLocalStorage(), config = {}, XHR = null, webapis = {} } = {}) {
+export function createStepEnv({ download, store = createFakeLocalStorage(), config = {}, XHR = null, webapis = {}, keys = null, network = 'WIFI' } = {}) {
   const clock = createClock();
   const fake = createFakeTizen(download, (fn) => {
     clock.setTimeout(fn, 0);
   });
   const answers = {};
+  if (keys) {
+    fake.api.keymanager = keys.api;
+    keys.setDefer((fn) => clock.setTimeout(fn, 0));
+  }
+  const readProperty = fake.api.systeminfo.getPropertyValue;
+  fake.api.systeminfo.getPropertyValue = (property, ok, fail) => {
+    if (property === 'NETWORK') ok({ networkType: network });
+    else readProperty(property, ok, fail);
+  };
   const env = {
     config: { serverUrl: 'http://laptop.local:8099', downloadMB: 1, ...config },
     runId: 'rprove',
@@ -146,15 +208,16 @@ export function tableXhr(routes) {
  * `engine` përshkruan sjelljen e platformës që matësi duhet ta raportojë saktë: a zbatohet CORS-i, sa
  * video luajnë bashkë, a e përcjell menaxheri i shkarkimeve `Authorization`-in.
  */
-export function createTv({ base, config = {}, engine = {}, fake = createFakeTizen(), store = createFakeLocalStorage(), duid = 'ABCDEF12345678' }) {
-  const { enforceCors = false, decoders = 2, stripsAuthorization = false, screenSaver = 'ok', needsExtension = false } = engine;
+export function createTv({ base, config = {}, engine = {}, fake = createFakeTizen(), store = createFakeLocalStorage(), keys = createFakeKeyManager(), duid = 'ABCDEF12345678' }) {
+  const { enforceCors = false, decoders = 2, stripsAuthorization = false, screenSaver = 'ok', needsExtension = false, network = 'WIFI' } = engine;
   const clock = createClock();
   fake.setDefer((fn) => {
     clock.setTimeout(fn, 0);
   });
+  keys.setDefer((fn) => clock.setTimeout(fn, 0));
   const elements = new Map();
   const playing = new Set();
-  const tv = { clock, fake, store, elements, exits: 0, keydown: null, downloads: [], errors: [], screenSaver: [] };
+  const tv = { clock, fake, store, keys, elements, exits: 0, keydown: null, downloads: [], errors: [], screenSaver: [] };
   const listeners = {};
 
   const element = (id) => {
@@ -324,9 +387,13 @@ export function createTv({ base, config = {}, engine = {}, fake = createFakeTize
       ...fake.api.systeminfo,
       getPropertyValue(property, ok, fail) {
         if (property === 'BUILD') ok({ manufacturer: 'Samsung Electronics', model: 'QE55Q60D', buildVersion: 'T-PTMDEUC-1234' });
+        else if (property === 'NETWORK') ok({ networkType: network });
         else fake.api.systeminfo.getPropertyValue(property, ok, fail);
       },
+      getTotalMemory: () => 1920 * 1048576,
+      getAvailableMemory: () => 700 * 1048576,
     },
+    keymanager: keys.api,
     /** Shkarkim i vërtetë nga serveri i provës, me header-at e kërkesës, në skedarët e `tizen`-it të rremë. */
     download: {
       start(request, callbacks) {
@@ -378,7 +445,8 @@ export function createTv({ base, config = {}, engine = {}, fake = createFakeTize
     addEventListener: (type, fn) => {
       listeners[type] = fn;
     },
-    navigator: { userAgent: 'Mozilla/5.0 (SMART-TV; LINUX; Tizen 8.0) Chrome/108.0.5359.1 TV Safari/537.36', language: 'sq' },
+    navigator: { userAgent: agentOf('8.0'), language: 'sq', onLine: network !== 'NONE' },
+    performance: { memory: { usedJSHeapSize: 12 * 1048576, totalJSHeapSize: 20 * 1048576, jsHeapSizeLimit: 512 * 1048576 } },
     location: { href: 'file:///opt/usr/apps/ABSMatje02/res/wgt/index.html', origin: 'file://' },
     screen: { width: 1920, height: 1080 },
     innerWidth: 1920,

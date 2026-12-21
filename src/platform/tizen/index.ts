@@ -4,6 +4,7 @@ import type { Platform, PlatformCapabilities, PlatformStorage } from '@lg/platfo
 import { globalTizen, globalWebapis } from './globals.js';
 import { MirroredValues, type PersistentKeys, createTizenSecrets, forgetTizenDeviceId, tizenIdentity } from './identity.js';
 import { TizenStorage } from './storage.js';
+import { localTimezone } from './timezone.js';
 import type { TizenApi, WebapisApi } from './tizen-api.js';
 
 /**
@@ -78,15 +79,6 @@ export interface TizenPlatformOptions {
   downloadStallMs?: number;
 }
 
-/** Zona IANA nga motori; `UTC` kur motori nuk e jep, që ora të mos hedhë gabim. */
-function timezone(): string {
-  try {
-    return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
-  } catch {
-    return 'UTC';
-  }
-}
-
 export function createTizenPlatform(kind: TizenKind, options: TizenPlatformOptions = {}): Platform {
   const capabilities = TIZEN_CAPABILITIES[kind];
   const log = (line: string): void => {
@@ -112,7 +104,7 @@ export function createTizenPlatform(kind: TizenKind, options: TizenPlatformOptio
     // XHR, si te LG-ja: `fetch` pa `AbortController` nuk ka timeout (shih http/xhr.ts të LG-së).
     http: createXhrTransport(),
     secrets: createTizenSecrets(secretValues),
-    clock: { now: () => Date.now(), timezone },
+    clock: { now: () => Date.now(), timezone: () => localTimezone(api) },
     identity: () =>
       tizenIdentity({
         kind,

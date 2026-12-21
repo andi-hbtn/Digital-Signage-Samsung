@@ -31,6 +31,8 @@ const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 /** Video H.264 me zë, si ato që ngarkohen te paneli; `hue` i bën të dallueshme me sy. */
 const VIDEOS = { 'reklama-a.mp4': [8, 0], 'reklama-b.mp4': [12, 120], 'reklama-c.mp4': [10, 240], 'e-gjate.mp4': [20, 60], 'kompozit.mp4': [11, 180] };
 const IMAGES = ['oferta.avif', 'menu.jpg', 'logo.png'];
+/** Skedar i plotë, me hash-in e vet, që motori nuk e hap dot: AVIF-i për një TV Tizen 5.0–6.0. */
+const UNKNOWN_FORMAT = 'i-panjohur.avif';
 
 const FULL = { mode: 'FULL_SCREEN', zones: [[['reklama-a.mp4', 8], ['oferta.avif', 5], ['reklama-b.mp4', 12]]] };
 const ZONES = {
@@ -62,6 +64,8 @@ function ensureMedia() {
     const still = name.endsWith('.avif') ? ['-c:v', 'libaom-av1', '-still-picture', '1', '-cpu-used', '8', '-pix_fmt', 'yuv420p'] : [];
     if (!existsSync(path)) ffmpeg('-f', 'lavfi', '-i', 'testsrc2=size=1920x1080:rate=1', '-vf', `hue=h=${45 + index * 90}:s=2`, '-frames:v', '1', ...still, path);
   }
+  const header = Buffer.from('\0\0\0\x1cftypavif\0\0\0\0avifmif1miaf', 'latin1');
+  writeFileSync(join(MEDIA, UNKNOWN_FORMAT), Buffer.concat([header, Buffer.alloc(4_000, 'format i panjohur')]));
 }
 
 let building = Promise.resolve();
@@ -87,7 +91,7 @@ function bundlePageScript() {
  * Një TV i simuluar: disku dhe profili i shfletuesit mbeten mes nisjeve, si te pajisja.
  * `oldEngine`: faqja humb çdo funksion dhe stil që Chromium 53 nuk e ka (`page.ts`).
  */
-async function createTv(name, track, content, { oldEngine = false } = {}) {
+async function createTv(name, track, content, { oldEngine = false, size } = {}) {
   const dir = join(OUT, name);
   rmSync(dir, { recursive: true, force: true });
   mkdirSync(dir, { recursive: true });
@@ -104,13 +108,16 @@ async function createTv(name, track, content, { oldEngine = false } = {}) {
   const collect = async () => {
     boots.at(-1).push(...(await page.evaluate('simulator.take()')));
   };
+  const queued = (name) => device.files().filter((path) => name.test(path)).flatMap((path) => device.read(path).entries);
   const tv = {
     name, platform, device, boots, lines, zones, content,
     samples: () => boots.at(-1),
-    powerOn: async () => {
+    /** `forgetful`: kujtesa e shfletuesit u zbraz ndërkohë, pra asnjë media nuk gjendet te pajisja. */
+    powerOn: async ({ forgetful = false } = {}) => {
+      if (forgetful) rmSync(join(dir, 'profili', 'Default', 'Cache'), { recursive: true, force: true });
       boots.push([]);
       const log = (line) => lines.push(`${new Date().toISOString().slice(11, 23)} ${line}`);
-      page = await openPage({ chrome, page: join(dir, 'app', 'index.html'), script, profile: join(dir, 'profili'), log });
+      page = await openPage({ chrome, page: join(dir, 'app', 'index.html'), script, profile: join(dir, 'profili'), log, size });
     },
     powerOff: async () => {
       device.cutPower();
@@ -125,7 +132,7 @@ async function createTv(name, track, content, { oldEngine = false } = {}) {
     until: async (what, condition, ms) => {
       for (const end = Date.now() + ms; ; await sleep(100)) {
         await collect();
-        if (condition()) return;
+        if (await condition()) return;
         if (Date.now() > end) throw new Error(`${name}: ${what} nuk ndodhi për ${ms / 1000} s. Log-u:\n  ${lines.slice(-15).join('\n  ')}`);
       }
     },
@@ -143,15 +150,19 @@ async function createTv(name, track, content, { oldEngine = false } = {}) {
         await page.send('Target.closeTarget', { targetId });
       };
     },
-    screenshot: async () => {
+    screenshot: async (file = 'ekrani') => {
       const { data } = await page.send('Page.captureScreenshot', { format: 'png' });
-      writeFileSync(join(dir, 'ekrani.png'), Buffer.from(data, 'base64'));
+      writeFileSync(join(dir, `${file}.png`), Buffer.from(data, 'base64'));
     },
+    /** Çfarë lexon njeriu në ekran, dhe sa piksela dalin jashtë tij. */
+    screen: () => page.evaluate(`({ text: document.body.innerText, size: [innerWidth, innerHeight],
+      outside: Math.max(document.documentElement.scrollWidth - innerWidth, document.documentElement.scrollHeight - innerHeight) })`),
+    /** Motori e merr vesh vetë që lidhja u kthye, para se të përgjigjet serveri. */
+    tellOnline: () => page.evaluate("void dispatchEvent(new Event('online'))"),
     /** Luajtjet e raportuara: ato që mori platforma, dhe ato që ende presin në diskun e pajisjes. */
-    plays: () => {
-      const queue = device.files().filter((path) => /\/outbox\/proof-of-play(-\d+)?\.json$/.test(path));
-      return [...platform.seen.plays, ...queue.flatMap((path) => device.read(path).entries)];
-    },
+    plays: () => [...platform.seen.plays, ...queued(/\/outbox\/proof-of-play(-\d+)?\.json$/)],
+    /** Njësoj për gabimet e luajtjes. */
+    errors: () => [...platform.seen.errors, ...queued(/\/outbox\/playback-errors\.json$/)],
     close: async () => {
       await page?.kill();
       writeFileSync(join(dir, 'player.log'), lines.join('\n'));
@@ -181,8 +192,11 @@ const problem = (failed, text) => (failed ? [text] : []);
 /** Zona që pret radhën e dekoderit e raporton vetë pritjen (LG-026): paralajmërim, jo dështim. */
 const isWaitingForDecoder = (error) => error.errorCode === 'DECODER_BUDGET_DENIED';
 
-/** Çfarë nuk duhet të ndodhë kurrë gjatë luajtjes, për çdo nisje. */
-function playbackProblems(tv, allSamples = tv.samples()) {
+/** Sa herë një zonë provoi një artikull që nuk u hap. */
+const attempts = (tv) => tv.lines.filter((line) => line.includes('gabim luajtjeje')).length;
+
+/** Çfarë nuk duhet të ndodhë kurrë gjatë luajtjes, për çdo nisje. `expected`: gabimet që prova i shkakton vetë. */
+function playbackProblems(tv, allSamples = tv.samples(), expected = () => false) {
   const boot = fromFirstPaint(allSamples);
   const broken = [...new Set(boot.flatMap((sample) => sample.broken))];
   const zones = Array.from({ length: tv.zones }, (_, zone) => zoneReport(boot, zone));
@@ -203,7 +217,7 @@ function playbackProblems(tv, allSamples = tv.samples()) {
       ...problem(decoders > 1, `${decoders} video njëherësh, me buxhet 1`),
       ...problem(tv.platform.seen.refused.length > 0, `serveri refuzoi ${tv.platform.seen.refused.length} luajtje: ${tv.platform.seen.refused[0]?.reason}`),
       ...problem(broken.length > 0, `imazh i prishur në ekran: ${broken.map((src) => basename(src)).join(', ')}`),
-      ...tv.platform.seen.errors.filter((error) => !isWaitingForDecoder(error)).map((error) => `gabim luajtjeje: ${error.errorCode} — ${error.message}`),
+      ...tv.platform.seen.errors.filter((error) => !isWaitingForDecoder(error) && !expected(error)).map((error) => `gabim luajtjeje: ${error.errorCode} — ${error.message}`),
       ...tv.lines.filter((line) => line.includes('GABIM NË FAQE')),
     ],
   };
@@ -496,6 +510,158 @@ async function renewedPermit(name) {
   }
 }
 
+/**
+ * Një TV FHD u jep app-eve 1280×720 px, jo 1920×1080. Kodi i çiftimit, «Serveri nuk mbërrihet» dhe luajtja duhen parë të
+ * plota: një rresht jashtë ekranit nuk lexohet nga askush, sepse TV-ja nuk ka si ta rrëshqasë faqen (SAM-021).
+ * https://developer.samsung.com/smarttv/develop/guides/fundamentals/managing-screen-resolution.html
+ */
+async function smallScreen(name) {
+  const tv = await createTv(name, 'tv', ZONES, { size: [1280, 720] });
+  const problems = [];
+  const read = async (what, text) => {
+    let seen;
+    await tv.until(what, async () => (seen = await tv.screen()).text.includes(text), 30_000);
+    await tv.screenshot(what.replaceAll(' ', '-'));
+    problems.push(...problem(seen.outside > 0, `${what}: ${seen.outside} px jashtë ekranit ${seen.size.join('×')}`));
+  };
+  try {
+    tv.platform.hold(true);
+    await tv.powerOn();
+    await read('kodi i çiftimit', '482913');
+    tv.platform.networkDown();
+    await read('serveri i paarritshëm', 'Serveri nuk mbërrihet');
+    await tv.platform.networkUp();
+    tv.platform.hold(false);
+    await tv.until('luajtja', tv.playing, 60_000);
+    tv.samples().length = 0;
+    await tv.watch(15_000);
+    await tv.screenshot();
+    const { outside } = await tv.screen();
+    const report = playbackProblems(tv);
+    return { ...report, problems: [...problems, ...problem(outside > 0, `luajtja: ${outside} px jashtë ekranit`), ...report.problems] };
+  } finally {
+    await tv.close();
+  }
+}
+
+/** Artikujt që nuk u hapën raportohen një herë në orë, sado herë të provohen (LG-049). `before`: para kësaj nisjeje. */
+function repeatedErrors(tv, before = 0) {
+  const keys = tv.errors().slice(before).map((error) => `${error.playlistItemId}:${error.errorCode}`);
+  return problem(new Set(keys).size < keys.length, `${keys.length} gabime të shkruara për ${new Set(keys).size} shkaqe`);
+}
+
+const moves = (zone) => zone.paints === 'video' && zone.time > 0.5;
+
+/**
+ * Mëngjesi i një TV-je, ku mediat vijnë nga rrjeti. Zgjimi: app-i kthehet para rrjetit, sepse Samsung-u thotë se lidhja
+ * nuk rifillon menjëherë. Pastaj rasti më i keq: nisje pa rrjet dhe pa asnjë media te pajisja. Para LG-049 ajo dha 7 961
+ * gabime në 30,7 s; tani zona pushon mes provave, e thotë në ekran, dhe e gjen rrjetin vetë.
+ * https://developer.samsung.com/smarttv/develop/faq/networking-and-connectivity.html
+ */
+async function morning(name) {
+  const tv = await createTv(name, 'tv', ZONES);
+  const since = (t) => tv.samples().filter((sample) => sample.t >= t);
+  const black = (samples, what) =>
+    [0, 1, 2].flatMap((zone) => {
+      const { count, longestMs } = zoneReport(samples, zone).black;
+      return problem(count > 0, `${what}, zona ${zone}: ${count} dritare të zeza, më e gjata ${longestMs} ms`);
+    });
+  try {
+    await tv.powerOn();
+    await tv.until('luajtja e parë', tv.playing, 40_000);
+    await tv.watch(3_000);
+    const wake = await tv.home();
+    tv.platform.networkDown();
+    await sleep(5_000);
+    const woke = Date.now();
+    await wake();
+    await tv.watch(15_000);
+    const blind = since(woke);
+    await tv.platform.networkUp();
+    const linked = Date.now();
+    await tv.tellOnline();
+    await tv.until('videoja pas kthimit të rrjetit', () => since(linked).some((sample) => moves(sample.zones[0])), 60_000);
+    const wakeMs = since(linked).find((sample) => moves(sample.zones[0])).t - linked;
+
+    await tv.powerOff();
+    tv.platform.networkDown();
+    const before = attempts(tv);
+    const writtenBefore = tv.errors().length;
+    await tv.powerOn({ forgetful: true });
+    await tv.watch(20_000);
+    const tried = attempts(tv) - before;
+    const { text } = await tv.screen();
+    await tv.screenshot('nisja-pa-rrjet');
+    const dark = fromFirstPaint(tv.samples());
+    const written = repeatedErrors(tv, writtenBefore);
+    // Këtë herë askush nuk i thotë faqes se lidhja u kthye: e gjejnë provat e saj, ose përgjigjja e serverit.
+    await tv.platform.networkUp();
+    const back = Date.now();
+    await tv.until('luajtja pas nisjes pa rrjet', tv.playing, 60_000);
+    const coldMs = Date.now() - back;
+    tv.samples().length = 0;
+    await tv.watch(12_000);
+    await tv.screenshot();
+    const hidden = hiddenMs(blind);
+    const after = playbackProblems(tv, undefined, () => true);
+    return {
+      hiddenMs: hidden, wakeMs, tried, coldMs, ...after,
+      problems: [
+        ...problem(hidden > 0, `pas zgjimit pa rrjet, ekrani mbeti pa përmbajtje ${hidden} ms`),
+        ...black(blind, 'zgjimi'),
+        ...problem(wakeMs > 2_000, `pas kthimit të lidhjes, videoja lëvizi për ${wakeMs} ms`),
+        ...problem(tried === 0, 'asnjë media nuk dështoi pa rrjet: prova nuk provoi asgjë'),
+        ...problem(tried > 40, `${tried} prova në 20 s pa rrjet`),
+        ...problem(!text.includes('Përmbajtja nuk po hapet'), 'pas 20 s pa rrjet, ekrani nuk thotë pse është bosh'),
+        ...black(dark, 'nisja pa rrjet'),
+        ...written,
+        ...problem(coldMs > 20_000, `pas kthimit të rrjetit, përmbajtja doli pas ${coldMs} ms`),
+        ...after.problems,
+      ],
+    };
+  } finally {
+    await tv.close();
+  }
+}
+
+/**
+ * Një imazh që motori nuk e hap dot, me rrjet dhe skedar të mirë: AVIF te Tizen 5.0–6.0. Zona ku ai është i vetmi pushon
+ * dhe e thotë; të tjerat luajnë pa boshllëk; dhe askush nuk faturohet për të (LG-049, LG-050).
+ */
+async function unknownFormat(name) {
+  const content = {
+    mode: 'FOUR_ZONE_VERTICAL',
+    zones: [[['reklama-a.mp4', 8], [UNKNOWN_FORMAT, 5]], [[UNKNOWN_FORMAT, 5]], [['logo.png', 5], [UNKNOWN_FORMAT, 5], ['menu.jpg', 7]]],
+  };
+  const tv = await createTv(name, 'signage', content);
+  const unknownItems = new Set([102, 103, 105]);
+  const shows = (zone) => ['video', 'image'].includes(tv.samples().at(-1)?.zones[zone].paints);
+  try {
+    await tv.powerOn();
+    await tv.until('luajtja e parë', () => shows(0) && shows(2), 40_000);
+    tv.samples().length = 0;
+    await tv.watch(45_000);
+    const { text } = await tv.screen();
+    await tv.screenshot();
+    const tried = attempts(tv);
+    const billed = tv.plays().filter((play) => unknownItems.has(play.playlistItemId)).length;
+    const report = playbackProblems(tv, undefined, (error) => unknownItems.has(error.playlistItemId));
+    return {
+      tried, billed, ...report,
+      problems: [
+        ...problem(tried === 0, 'imazhi i panjohur nuk dështoi: prova nuk provoi asgjë'),
+        ...problem(tried > 25, `${tried} prova të të njëjtit skedar në 45 s`),
+        ...problem(billed > 0, `${billed} luajtje të raportuara për një imazh që askush nuk e pa`),
+        ...problem(!text.includes('Përmbajtja nuk po hapet'), 'zona me imazhin e panjohur nuk thotë pse është bosh'),
+        ...repeatedErrors(tv),
+        ...report.problems,
+      ],
+    };
+  } finally {
+    await tv.close();
+  }
+}
+
 const SCENARIOS = {
   'ekran-i-plote': playback('signage', FULL),
   zona: playback('signage', ZONES),
@@ -511,6 +677,9 @@ const SCENARIOS = {
   pezullimi: suspended,
   leja: renewedPermit,
   'motor-i-vjeter': playback('signage', COMPOSITE, { oldEngine: true }),
+  'ekran-fhd': smallScreen,
+  mengjesi: morning,
+  'format-i-panjohur': unknownFormat,
 };
 
 const { values, positionals } = parseArgs({

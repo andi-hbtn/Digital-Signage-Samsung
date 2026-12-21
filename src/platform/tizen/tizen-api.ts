@@ -141,12 +141,18 @@ export interface TizenSystemInfo {
   getCapability(key: string): unknown;
 }
 
+/** `tizen.time`, i detyrueshëm te TV-ja. Zona jepet si emër IANA, p.sh. «Europe/Berlin». */
+export interface TizenTime {
+  getLocalTimezone(): string;
+}
+
 /** E gjithë `tizen`-i që adapteri prek. Injektohet te testet; në TV është globali. */
 export interface TizenApi {
   filesystem: TizenFileSystemManager;
   download?: TizenDownloadManager;
   DownloadRequest?: TizenDownloadRequestConstructor;
   systeminfo?: TizenSystemInfo;
+  time?: TizenTime;
 }
 
 /** `webapis.productinfo` — vetëm fushat pa privilegj partneri që na duhen për identitetin. */
@@ -154,7 +160,7 @@ export interface WebapisProductInfo {
   getRealModel?(): string;
   getModel?(): string;
   getFirmware?(): string;
-  /** **Nuk lexohet** derisa SAM-002 (pyetja 6) ta provojë të qëndrueshëm (ADR-018, vendimi 7). */
+  /** **Nuk lexohet** derisa SAM-002 (pyetja 7) ta provojë të qëndrueshëm (ADR-018, vendimi 7). */
   getDuid?(): string;
 }
 

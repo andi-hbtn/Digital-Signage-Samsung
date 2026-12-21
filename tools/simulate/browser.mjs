@@ -24,8 +24,11 @@ const FLAGS = [
   '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows',
 ];
 
-/** Hap `page` me `script` të ekzekutuar para çdo skripti të saj. `profile` mban `localStorage`-in mes nisjeve. */
-export async function openPage({ chrome, page, script, profile, log }) {
+/**
+ * Hap `page` me `script` të ekzekutuar para çdo skripti të saj. `profile` mban `localStorage`-in mes nisjeve.
+ * `size`: ekrani që i jepet faqes; pa të vlen dritarja.
+ */
+export async function openPage({ chrome, page, script, profile, log, size }) {
   rmSync(join(profile, 'DevToolsActivePort'), { force: true });
   // Pas një vrasjeje Chromium-i rihap skedat e vjetra. Pa `tizen`-in e injektuar, ato do çiftoheshin si një
   // pajisje e dytë.
@@ -66,6 +69,7 @@ export async function openPage({ chrome, page, script, profile, log }) {
   };
   await send('Runtime.enable');
   await send('Page.enable');
+  if (size) await send('Emulation.setDeviceMetricsOverride', { width: size[0], height: size[1], deviceScaleFactor: 1, mobile: false });
   await send('Page.addScriptToEvaluateOnNewDocument', { source: script });
   await send('Page.navigate', { url: `file://${page}` });
   return {

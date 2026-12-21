@@ -14,8 +14,9 @@
  */
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
+import { lanAddresses } from './lan.mjs';
 import { MEASURE_APPS, wgtDir } from './measure-apps.mjs';
-import { run, sdbCli, tizenCli } from './tizen-cli.mjs';
+import { deviceState, run, sdbCli, tizenCli } from './tizen-cli.mjs';
 import { APPLICATION_ID, WIDGET_NAME } from './wgt-checks.mjs';
 
 const arg = (name) => {
@@ -50,16 +51,34 @@ if (!existsSync(join(pkg.dir, pkg.file))) {
   process.exit(2);
 }
 
-const steps = [
-  [sdbCli(), ['connect', target]],
-  [tizenCli(), ['install', '-s', target, '-n', pkg.file, '--', pkg.dir]],
-  [tizenCli(), ['run', '-s', target, '-p', pkg.id]],
-];
-for (const [command, args] of steps) {
+const step = (command, args) => {
   const status = run(command, args);
-  if (status !== 0) {
-    console.error(`\nHapi dështoi (${status}). Shih tabelën e gabimeve te docs/runbook-certifikata-developer-mode.md.`);
-    process.exit(status);
-  }
+  if (status === 0) return;
+  console.error(`\nHapi dështoi (${status}). Shih tabelën e gabimeve te docs/runbook-certifikata-developer-mode.md.`);
+  process.exit(status);
+};
+
+step(sdbCli(), ['connect', target]);
+// `sdb connect` mbaron me status 0 edhe kur nuk u lidh. Pa këtë kontroll, hapi tjetër do ankohej për «no connected
+// target», që nuk thotë se çfarë duhet kontrolluar.
+const state = deviceState(target);
+if (state !== 'device') {
+  // Me disa rrjete (Docker, VPN) tregohet vetëm adresa që TV-ja e sheh.
+  const network = target.slice(0, target.lastIndexOf('.') + 1);
+  const all = lanAddresses();
+  const near = all.filter((address) => address.startsWith(network));
+  const addresses = near.length > 0 ? near : all;
+  console.error(
+    [
+      `\n✗ TV-ja nuk u lidh${state === null ? '' : `: gjendja është «${state}»`}. Kontrollo me radhë:`,
+      `  1. TV-ja është e ndezur, në të njëjtin rrjet me këtë kompjuter, dhe ${target.replace(/:\d+$/, '')} është adresa e saj.`,
+      '  2. Developer Mode është «On», dhe TV-ja u rindez pasi u ndez ai.',
+      `  3. Te Developer Mode është shkruar IP-ja e këtij kompjuteri: ${addresses.join(' ose ') || 'nuk ka asnjë IP, pra nuk është në rrjet'}.`,
+      '  Hapat: docs/runbook-certifikata-developer-mode.md, pika 2.',
+    ].join('\n'),
+  );
+  process.exit(1);
 }
+step(tizenCli(), ['install', '-s', target, '-n', pkg.file, '--', pkg.dir]);
+step(tizenCli(), ['run', '-s', target, '-p', pkg.id]);
 console.log(`\n✓ ${pkg.id} u instalua dhe u nis në ${target}.`);

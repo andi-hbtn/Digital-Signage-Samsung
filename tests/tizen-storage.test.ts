@@ -129,6 +129,21 @@ describe('ruajtja Tizen — ajo që suita e përbashkët nuk e sheh', () => {
     expect(fake.canceled).toEqual([1]);
   });
 
+  it('një shkarkim që mbaron brenda vetë `start` nuk anulohet më vonë nga afati i ngecjes (SAM-021)', async () => {
+    const fake = createFakeTizen();
+    const manager = fake.api.download;
+    if (!manager) throw new Error('i rremi duhet të ketë `download`');
+    manager.start = (_request, callback) => {
+      fake.files.set('wgt-private/blobs/aa.part', bytes('video'));
+      callback?.oncompleted?.(7, 'wgt-private/blobs/aa.part');
+      return 7;
+    };
+    const { storage } = createTizenPlatform('TIZEN_SIGNAGE', { tizen: fake.api, downloadStallMs: 20 });
+    await storage.download('https://x/a', 'blobs/aa.part', {});
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    expect(fake.canceled).toEqual([]);
+  });
+
   it('një shteg i pasigurt refuzohet para se të nisë shkarkimi', async () => {
     const fake = createFakeTizen({ respond: () => bytes('x') });
     const { storage } = createTizenPlatform('TIZEN_SIGNAGE', { tizen: fake.api });
@@ -187,6 +202,35 @@ describe('ruajtja Tizen — ajo që suita e përbashkët nuk e sheh', () => {
  * SAM-016: shkrimi sipas referencës zyrtare. `moveFile` merr **dosjen** e mbërritjes, dhe e dokumentuara
  * është e vetmja formë që adapteri lejohet të përdorë.
  */
+/**
+ * Referenca jep `IOError` kur dosja ekziston dhe `NotFoundError` kur skedari nuk është më. Të dyja thonë se puna
+ * është kryer tashmë nga një thirrje tjetër, jo se dështoi.
+ */
+describe('dy thirrje njëherësh për të njëjtën gjë (SAM-021)', () => {
+  it('e njëjta dosje krijohet nga të dyja', async () => {
+    const { storage } = createTizenPlatform('TIZEN_SIGNAGE', { tizen: createFakeTizen().api });
+    await Promise.all([storage.mkdir('blobs'), storage.mkdir('blobs')]);
+    expect(await storage.exists('blobs')).toBe(true);
+  });
+
+  it('i njëjti skedar fshihet nga të dyja', async () => {
+    const { storage } = createTizenPlatform('TIZEN_SIGNAGE', { tizen: createFakeTizen().api });
+    await storage.writeTextAtomic('state/a.json', '1');
+    await Promise.all([storage.remove('state/a.json'), storage.remove('state/a.json')]);
+    expect(await storage.exists('state/a.json')).toBe(false);
+  });
+
+  it('një dështim i vërtetë mbetet dështim: emrin e dosjes e zë një skedar, ose skedari nuk fshihet', async () => {
+    const fake = createFakeTizen();
+    const { storage } = createTizenPlatform('TIZEN_SIGNAGE', { tizen: fake.api });
+    fake.files.set('wgt-private/blobs', bytes('skedar, jo dosje'));
+    await expect(storage.writeTextAtomic('blobs/a.json', '1')).rejects.toThrow(/createDirectory|moveFile/);
+    await storage.writeTextAtomic('state/a.json', '1');
+    fake.api.filesystem.deleteFile = (_path, _ok, onerror) => onerror?.({ name: 'IOError', message: 'disku nuk shkruan' });
+    await expect(storage.remove('state/a.json')).rejects.toThrow(/disku nuk shkruan/);
+  });
+});
+
 describe('shkrimi atomik dhe zhvendosja — sipas referencës, jo sipas hamendjes', () => {
   const storageOver = (fake: FakeTizen, callbackTimeoutMs?: number): TizenStorage =>
     new TizenStorage(fake.api, { localMedia: true, ...(callbackTimeoutMs === undefined ? {} : { callbackTimeoutMs }) });

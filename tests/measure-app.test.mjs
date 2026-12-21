@@ -7,7 +7,7 @@ import { MEASURE_APPS } from '../tools/measure-apps.mjs';
 import { MEDIA, manifestEntry } from '../tools/measure-media.mjs';
 import { byteAt, createMeasureServer, patternChunk } from '../tools/measure-server.mjs';
 import { createFakeLocalStorage, fakeAppCommon } from './fake-tizen.ts';
-import { createStepEnv, createTv, htmlIds, loadMeasure, measureDir, tableXhr } from './measure-fakes.mjs';
+import { OFFICIAL_AGENTS, createFakeKeyManager, createStepEnv, createTv, htmlIds, loadMeasure, measureDir, tableXhr } from './measure-fakes.mjs';
 
 const MB = 1048576;
 const M = loadMeasure();
@@ -29,10 +29,17 @@ describe('dosja `measure/` siç shkon te TV-ja', () => {
   it('çdo përgjigje ka vendin e vet në ekran, dhe AVPlay `<object>`-in e vet', () => {
     const code = read('measure.js');
     const questions = new Set([...code.matchAll(/ui\.answer\('([^']+)'/g)].map((match) => match[1]));
-    expect(questions.size).toBeGreaterThanOrEqual(15);
+    expect(questions.size).toBeGreaterThanOrEqual(17);
     for (const question of questions) expect(htmlIds, question).toContain(`pergjigja-${question}`);
     expect(htmlIds).toEqual(expect.arrayContaining(['gjendja', 'videot', 'avplayer']));
     expect(read('index.html')).toContain('type="application/avplayer"');
+  });
+
+  it('faqet e matjes e deklarojnë gjerësinë 1920: te një TV FHD ekrani standard i app-it është 1280×720 (SAM-021)', () => {
+    for (const app of Object.values(MEASURE_APPS)) {
+      const page = readFileSync(new URL(`../${app.dir}/index.html`, import.meta.url), 'utf8');
+      expect(page, app.dir).toContain('<meta name="viewport" content="width=1920, user-scalable=no">');
+    }
   });
 
   it('versioni te `measure.js` është ai i `config.xml`-it', () => {
@@ -73,6 +80,17 @@ describe('funksionet e pastra', () => {
     [-1, 2048, 1024, 300, 'numër i pakuptimtë: provë e vogël'],
   ])('mbushja lë gjithmonë rezervë (%s → %s)', (available, max, reserve, expected) => {
     expect(M.fillLimitMB(available, max, reserve, 300)).toBe(expected);
+  });
+
+  it.each(OFFICIAL_AGENTS)('motori nga agjenti zyrtar i Tizen-it %s', (_tizen, agent, chromium) => {
+    expect(M.chromiumVersion(agent)).toBe(chromium);
+  });
+
+  it('motori: shfletuesi i laptopit lexohet, dhe një agjent pa numër motori mbetet i panjohur', () => {
+    expect(M.chromiumVersion('Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/153.0.0.0 Safari/537.36')).toBe(153);
+    expect(M.chromiumVersion('Mozilla/5.0 (SMART-TV; LINUX; Tizen 4.0) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 TV Safari/537.36')).toBeNull();
+    expect(M.chromiumVersion('')).toBeNull();
+    expect(M.chromiumVersion(undefined)).toBeNull();
   });
 
   it('verdikti i videos vendoset nga `currentTime`, dhe njeh kthimin në fillim (loop)', () => {
@@ -374,6 +392,130 @@ describe('hapat, një nga një, kundrejt `tizen`-it të rremë', () => {
     expect(await launch()).toMatchObject({ nisja: 2, ePara: '2026-12-18T09:00:00.000Z', eMeparshme: '2026-12-18T09:00:00.000Z', oreNgaEPara: 36 });
   });
 
+  describe('nisja e parë e një pakete të re: a mbijetuan të dhënat e të vjetrës? (SAM-021)', () => {
+    const launch = async (store, paketuar, known = 0) => {
+      const step = createStepEnv({ store, config: { paketuar } });
+      step.env.XHR = tableXhr({ '/event': {} }).XHR;
+      step.env.report.results.q7_identiteti = { serveri: { teNjejta: known, teNdryshme: 0 } };
+      await run(M.steps.launch, step.env);
+      return { paketa: step.env.report.results.q8_nisja.paketa, text: step.answers.q8.text };
+    };
+
+    it('mbi të vjetrën: `localStorage` mban ende paketën e mëparshme', async () => {
+      const store = createFakeLocalStorage();
+      expect((await launch(store, '2026-12-21T09:00:00Z')).paketa).toMatchObject({ teDhenat: 'instalim i parë', eMeparshme: null });
+      expect((await launch(store, '2026-12-21T09:00:00Z')).paketa).toMatchObject({ teDhenat: 'e njëjta paketë' });
+      const updated = await launch(store, '2026-12-21T10:00:00Z');
+      expect(updated.paketa).toMatchObject({ teDhenat: 'MBIJETUAN', eMeparshme: '2026-12-21T09:00:00Z', ndertuar: '2026-12-21T10:00:00Z' });
+      expect(updated.text).toContain('MBIJETUAN');
+    });
+
+    it('`localStorage` bosh te një TV që serveri e njeh: të dhënat HUMBËN, pra çdo përditësim do kërkonte çiftim', async () => {
+      const lost = await launch(createFakeLocalStorage(), '2026-12-21T10:00:00Z', 2);
+      expect(lost.paketa.teDhenat).toBe('HUMBËN');
+      expect(lost.text).toContain('HUMBËN');
+    });
+  });
+
+  describe('pyetja 11: hapja pa internet (SAM-021)', () => {
+    const launch = async ({ store, network, serverOk, nr }) => {
+      const step = createStepEnv({ store, network });
+      step.env.state.serverOk = serverOk;
+      step.env.window.navigator = { onLine: network !== 'NONE' };
+      step.env.report.nisja = { nr };
+      await run(M.steps.offline, step.env);
+      return { result: step.env.report.results.q11_pa_internet, answer: step.answers.q11 };
+    };
+
+    it('një nisje pa rrjet ruhet, dhe nisja e radhës me server e dërgon: askush nuk ishte aty ta shihte', async () => {
+      const store = createFakeLocalStorage();
+      const before = await launch({ store, network: 'WIFI', serverOk: true, nr: 1 });
+      expect(before.answer).toMatchObject({ kind: 'pyetje', text: expect.stringContaining('ende pa provë') });
+
+      const offline = await launch({ store, network: 'NONE', serverOk: false, nr: 2 });
+      expect(offline.answer).toMatchObject({ kind: 'ok', text: expect.stringContaining('U HAP pa rrjet') });
+      expect(offline.result.rrjeti).toMatchObject({ lloji: 'NONE', onLine: false });
+
+      const after = await launch({ store, network: 'WIFI', serverOk: true, nr: 3 });
+      expect(after.result.nisjetPaServer).toMatchObject([{ nisja: 2, paRrjet: true, lloji: 'NONE' }]);
+      expect(after.answer).toMatchObject({ kind: 'ok', text: expect.stringContaining('nisja #2') });
+    });
+
+    it('një laptop i fikur nuk është «pa internet»: TV-ja kishte rrjet, ndaj prova nuk vlen', async () => {
+      const store = createFakeLocalStorage();
+      const noServer = await launch({ store, network: 'WIFI', serverOk: false, nr: 2 });
+      expect(noServer.answer).toMatchObject({ kind: 'pyetje', text: expect.stringContaining('ka rrjet (WIFI)') });
+      const after = await launch({ store, network: 'WIFI', serverOk: true, nr: 3 });
+      expect(after.result.nisjetPaServer).toMatchObject([{ nisja: 2, paRrjet: false }]);
+      expect(after.answer).toMatchObject({ kind: 'pyetje', text: expect.stringContaining('ende pa provë') });
+    });
+
+    it('ruhen 50 nisjet e fundit, dhe një vlerë e prishur në `localStorage` nuk e rrëzon hapin', async () => {
+      const store = createFakeLocalStorage();
+      store.values.set('sam002.paServer', '{prishur');
+      for (let nr = 1; nr <= 55; nr += 1) await launch({ store, network: 'NONE', serverOk: false, nr });
+      const kept = JSON.parse(store.values.get('sam002.paServer'));
+      expect(kept).toHaveLength(50);
+      expect([kept[0].nisja, kept[49].nisja]).toEqual([6, 55]);
+    });
+  });
+
+  describe('Key Manager-i, vendi i Tizen-it për token-in (SAM-021)', () => {
+    const launch = async (keys, store = createFakeLocalStorage()) => {
+      const step = createStepEnv({ keys, store });
+      await run(M.steps.keys, step.env);
+      return { result: step.env.report.results.q7_celesat, answer: step.answers.q7k };
+    };
+
+    it('ruan, lexon, zëvendëson, fshin; dhe vlera e lënë aty tregon mbijetesën', async () => {
+      const [keys, store] = [createFakeKeyManager(), createFakeLocalStorage()];
+      const first = await launch(keys, store);
+      expect(first.result).toMatchObject({ ruan: 'po', lexon: 'po', zevendeson: 'po', fshin: 'po', mbijetesa: 'asgjë për të krahasuar' });
+      expect(first.answer.kind).toBe('ok');
+      expect([...keys.values.keys()]).toEqual(['sam002.mbijetesa']);
+
+      const second = await launch(keys, store);
+      expect(second.result.mbijetesa).toBe('PO, nga nisja e mëparshme');
+      const reinstalled = await launch(keys, createFakeLocalStorage());
+      expect(reinstalled.result.mbijetesa).toBe('PO, edhe pse localStorage u fshi');
+
+      keys.values.delete('sam002.mbijetesa');
+      const lost = await launch(keys, store);
+      expect(lost.result.mbijetesa).toContain('JO: NotFoundError');
+      expect(lost.answer.kind).toBe('jo');
+      keys.values.set('sam002.mbijetesa', 'tjetër');
+      expect((await launch(keys, store)).result.mbijetesa).toBe('NDRYSHOI');
+    });
+
+    it.each([['refuzon', 'jo: UnknownError: alias ekziston'], ['hesht', 'jo: u pranua, por mbeti vlera e vjetër']])(
+      'zëvendësimi që %s del me emër: adapteri do fshinte përpara', async (onExisting, verdict) => {
+        const { result, answer } = await launch(createFakeKeyManager({ onExisting }));
+        expect(result).toMatchObject({ ruan: 'po', zevendeson: verdict, zevendesonPasFshirjes: 'po', fshin: 'po' });
+        expect(answer).toMatchObject({ kind: 'ok', text: expect.stringContaining('zëvendëson vetëm pas fshirjes') });
+      });
+
+    it('një TV pa këtë API, ose që e refuzon ruajtjen, raportohet me emër', async () => {
+      const missing = await launch(null);
+      expect(missing.result).toEqual({ gabim: 'tizen.keymanager mungon' });
+      expect(missing.answer.kind).toBe('jo');
+      const keys = createFakeKeyManager();
+      keys.api.saveData = () => { throw Object.assign(new Error('denied'), { name: 'SecurityError' }); };
+      const refused = await launch(keys);
+      expect(refused.result).toMatchObject({ ruan: 'jo: SecurityError: denied' });
+      expect(refused.answer.kind).toBe('jo');
+    });
+  });
+
+  it('mbijetesa: skedarët që mbetën pa `localStorage`-in thuhen, sepse ndahen dy vende ruajtjeje (SAM-021)', async () => {
+    const step = createStepEnv();
+    await run(M.steps.survival, step.env);
+    expect(step.env.report.results.q2_mbijetesa.skedariIVogel).toMatchObject({ kapercyer: expect.any(String), mbetiNgaParaInstalimi: false });
+    step.fake.files.set(`${M.DIR}/mbijetesa.txt`, new TextEncoder().encode('rvjeter x'));
+    await run(M.steps.survival, step.env);
+    expect(step.env.report.results.q2_mbijetesa.skedariIVogel.mbetiNgaParaInstalimi).toBe(true);
+    expect(step.answers.q2).toMatchObject({ kind: 'info', text: expect.stringContaining('edhe pse localStorage u fshi') });
+  });
+
   describe('mbrojtësi i ekranit', () => {
     const launch = async (webapis) => {
       const step = createStepEnv({ webapis });
@@ -414,6 +556,16 @@ describe('hapat, një nga një, kundrejt `tizen`-it të rremë', () => {
     expect(old.env.report.results.q9_js.sintaksa['async/await (ES2017)']).toContain('SyntaxError');
     expect(old.answers.q9js.text).toContain('async/await (ES2017), for await (ES2018), ?. (ES2020)');
   });
+
+  it('JS-ja: kur platforma e ndal `new Function`, sintaksa mbetet UNRESOLVED dhe nuk quhet «mungon» (SAM-021)', async () => {
+    const step = createStepEnv();
+    step.env.window = { Function: function () { throw Object.assign(new Error('unsafe-eval'), { name: 'EvalError' }); }, Promise };
+    await run(M.steps.js, step.env);
+    expect(step.env.report.results.q9_js.sintaksa).toEqual({ kapercyer: 'new Function u ndal: EvalError: unsafe-eval' });
+    expect(step.answers.q9js).toMatchObject({ kind: 'pyetje', text: expect.stringContaining('sintaksa: UNRESOLVED') });
+    expect(step.answers.q9js.text).not.toContain('sintaksë që mungon');
+    expect(step.env.report.results.q9_js.api.Promise).toBe('po');
+  });
 });
 
 describe('suita e plotë mbi një TV të rreme, kundrejt serverit të vërtetë të provës', () => {
@@ -450,10 +602,14 @@ describe('suita e plotë mbi një TV të rreme, kundrejt serverit të vërtetë 
     const { results, mode } = reportOf(tv);
     expect(mode).toBe('plote');
     expect(Object.keys(results).sort()).toEqual([
-      'q0_motori', 'q10_mbrojtesi', 'q1_mbushja', 'q1_skedaret', 'q2_mbijetesa', 'q2_shkarkimi', 'q3_header', 'q4_cors', 'q5_luajtja_lokale',
-      'q6_dekoderat', 'q7_identiteti', 'q8_nisja', 'q9_formatet', 'q9_js', 'serveri',
+      'q0_motori', 'q10_mbrojtesi', 'q11_pa_internet', 'q1_mbushja', 'q1_skedaret', 'q2_mbijetesa', 'q2_shkarkimi', 'q3_header', 'q4_cors',
+      'q5_luajtja_lokale', 'q6_dekoderat', 'q7_celesat', 'q7_identiteti', 'q8_nisja', 'q9_formatet', 'q9_js', 'serveri',
     ]);
-    expect(results.q0_motori).toMatchObject({ chromium: 108, origjina: 'file://' });
+    expect(results.q0_motori).toMatchObject({ chromium: 108, origjina: 'file://', shkarkimiIMundshem: { ok: true } });
+    const memory = { gjithsejMB: { ok: true, vlera: 1920 }, teLiraMB: { ok: true, vlera: 700 }, js: { ok: true, vlera: { perdorurMB: 12, kufiriMB: 512 } } };
+    expect(results.q0_motori.kujtesa).toMatchObject(memory);
+    expect(results.q6_dekoderat.kujtesa, 'kujtesa pas videove, për krahasim').toMatchObject(memory);
+    expect(tv.text('q0')).toContain('RAM 1920 MB');
     expect(results.q2_shkarkimi).toMatchObject({ destinacioni: M.DIR, verifikimi: { ok: true } });
     expect(results.q3_header.authorizationMberriti).toBe(true);
     expect(results.q4_cors).toMatchObject({ verdikti: { apiDoCors: false, parapyetje: false }, origjinaTeServeri: 'file://' });
@@ -463,7 +619,7 @@ describe('suita e plotë mbi një TV të rreme, kundrejt serverit të vërtetë 
       siPlayer: { verdikti: 'luan', src: expect.stringMatching(/\/a{64}$/) },
     });
     expect(results.q5_luajtja_lokale).toMatchObject({ imazhiLokal: { verdikti: 'shfaqet' }, leximi64KB: { ok: true, vlera: { bajt: expect.any(Number) } } });
-    expect(results.q0_motori.zonaOrare).toMatchObject({ intl: { ok: true }, tizen: { ok: false }, minutaNgaUtc: expect.any(Number) });
+    expect(results.q0_motori.zonaOrare).toMatchObject({ intl: { ok: true }, tizen: { ok: true, vlera: 'Europe/Tirane' }, minutaNgaUtc: expect.any(Number) });
     expect(results.q5_luajtja_lokale.avplay).toMatchObject({ toURI: { verdikti: 'luan' }, rrugaAbsolute: { verdikti: 'gabim' }, rrjeti: { verdikti: 'luan' } });
     expect(results.q6_dekoderat.maxConcurrentVideos).toBe(2);
     expect(results.q6_dekoderat.paZe.maksimumi).toBe(2);
@@ -485,13 +641,14 @@ describe('suita e plotë mbi një TV të rreme, kundrejt serverit të vërtetë 
     // «Rindezja»: i njëjti disk dhe i njëjti localStorage, app i ri. Rryma u ndërpre gjatë një mbushjeje:
     // skedari i mbetur (deri në 2 GB) duhet të ikë para çdo gjëje tjetër.
     tv.fake.files.set(`${M.DIR}/mbushje.bin`, new Uint8Array(10));
-    const again = createTv({ base, duid, fake: tv.fake, store: tv.store }).start();
+    const again = createTv({ base, duid, fake: tv.fake, store: tv.store, keys: tv.keys }).start();
     await again.waitFor(/^Nisja #2/);
     expect(tv.fake.files.has(`${M.DIR}/mbushje.bin`)).toBe(false);
     expect(again.status()).toContain('OK = suita e plotë');
     expect(again.errors).toEqual([]);
     expect(again.text('q2')).toContain('PO, të paprekur');
     expect(again.text('q7')).toContain('i njëjtë');
+    expect(again.text('q7k')).toContain('PO, nga nisja e mëparshme');
     expect(again.downloads).toHaveLength(0);
     again.press(10009);
     expect(again.exits).toBe(1);
@@ -598,5 +755,18 @@ describe('suita e plotë mbi një TV të rreme, kundrejt serverit të vërtetë 
     for (const question of ['q2', 'q3', 'q4', 'q5', 'q5av', 'q6']) expect(tv.text(question), question).toContain('UNRESOLVED');
     expect(tv.text('q1m')).toContain('20 MB');
     expect(existsSync(join(dir, 'raporte'))).toBe(true);
+  });
+
+  it('TV-ja pa rrjet: nisja ruhet në TV, dhe raporti i nisjes së radhës e mban (SAM-021)', async () => {
+    const offline = createTv({ base: 'http://127.0.0.1:1', duid: 'TVEPROVES00006', engine: { network: 'NONE' } }).start();
+    await offline.waitFor(/^Mbaroi/);
+    expect(offline.text('q11')).toContain('U HAP pa rrjet (NONE)');
+    const back = createTv({ base, duid: 'TVEPROVES00006', fake: offline.fake, store: offline.store, keys: offline.keys }).start();
+    await back.waitFor(/^Nisja #2/);
+    expect(back.text('q11')).toContain('nisja #1');
+    const reports = readdirSync(join(dir, 'raporte')).filter((name) => name.endsWith('.json')).map((name) => JSON.parse(readFileSync(join(dir, 'raporte', name), 'utf8')));
+    const mine = reports.find((report) => report.nisja?.nr === 2 && report.results.q11_pa_internet?.nisjetPaServer.length === 1);
+    expect(mine.results.q11_pa_internet.nisjetPaServer[0]).toMatchObject({ nisja: 1, paRrjet: true, lloji: 'NONE' });
+    expect([...offline.errors, ...back.errors]).toEqual([]);
   });
 });

@@ -185,7 +185,11 @@ export async function startPlatform(library, content) {
   let published = null;
   /** Një version i ri i një skedari e zë vendin e të vjetrit; të tjerët mbeten. */
   const locate = (name) => [published, library].filter(Boolean).map((directory) => join(directory, name)).find((path) => existsSync(path)) ?? join(library, name);
-  const seen = { enrollments: [], plays: [], errors: [], heartbeats: 0, rejectedPlays: 0, refused: [], sessions: 0 };
+  const seen = {
+    enrollments: [], plays: [], errors: [], heartbeats: 0, rejectedPlays: 0, refused: [], sessions: 0,
+    /** Versioni që player-i tha se ka, për secilën rrugë (SAM-012): paneli i operatorit tregon këtë, jo atë të paketës. */
+    versions: { enroll: new Set(), session: new Set(), heartbeat: new Set() },
+  };
   /** Lejet e luajtjeve (TASK-848). Serveri i vërtetë i firmos; këtu mbahen mend, dhe vlejnë njësoj. */
   const permits = new Map();
   let blocked = false;
@@ -203,7 +207,9 @@ export async function startPlatform(library, content) {
     if (path.startsWith('/media/')) return sendMedia(request, response, locate(path.slice(7)));
     const text = (await bodyOf(request)).toString();
     const body = text ? JSON.parse(text) : {};
+    const said = (route) => seen.versions[route].add(body.appVersion ?? '(pa version)');
     if (path === '/player/enroll') {
+      said('enroll');
       let entry = device ?? seen.enrollments.find((known_) => known_.deviceId === body.deviceId && known_.status === 'PENDING');
       if (!entry) {
         entry = { id: seen.enrollments.length + 1, token: randomUUID(), status: 'PENDING', ...body };
@@ -217,6 +223,7 @@ export async function startPlatform(library, content) {
       return reply(response, 200, { deviceId: device.deviceId, activationStatus: device.status, name: 'Simulator', suspendedBy: blocked ? 'DEVICE' : null });
     }
     if (path === '/player/session') {
+      said('session');
       if (!device) return reply(response, 401, {});
       if (blocked) return reply(response, 403, {});
       seen.sessions += 1;
@@ -227,6 +234,7 @@ export async function startPlatform(library, content) {
     const serverTime = new Date(Date.now() + skewMs).toISOString();
     if (path === '/player/heartbeat') {
       seen.heartbeats += 1;
+      said('heartbeat');
       return reply(response, 201, { status: 'ok', serverTime, nextHeartbeatIn: 60 });
     }
     if (path === '/player/manifest') {

@@ -120,6 +120,29 @@ describe('funksionet e pastra', () => {
     expect(M.corsVerdict(tests(false, false, false), null)).toMatchObject({ apiDoCors: null, lloji: 'pyetje' });
   });
 
+  it('foto 12 MP: kalon vetëm kur videoja eci në çdo fazë dhe të dyja fotot u hapën 4000×3000 (SAM-013)', () => {
+    const free = (vlera) => ({ teLiraMB: { ok: true, vlera } });
+    const phase = (verdikti, mb, foto) => ({ video: { verdikti }, kujtesa: free(mb), ...(foto ? { foto } : {}) });
+    const shown = { verdikti: 'shfaqet', permasat: '4000x3000' };
+    const ready = { verdikti: 'gati', permasat: '4000x3000' };
+    const good = { para: free(700), fazat: { nje: phase('luan', 650, shown), dy: phase('luan', 604, ready), nderrimi: phase('luan', 640) } };
+    expect(M.bigImageSummary(good)).toEqual({
+      ok: true,
+      text: 'një foto: video luan, foto 4000x3000 shfaqet · dy foto: video luan, foto 4000x3000 gati · ndërrimi: video luan · ' +
+        'kujtesa e lirë -96 MB (dy foto)',
+    });
+    expect(M.bigImageSummary({ ...good, fazat: { ...good.fazat, dy: phase('ngec', 604, ready) } }))
+      .toMatchObject({ ok: false, text: expect.stringContaining('dy foto: video ngec') });
+    // Një server që dha foton e gabuar nuk e provon 12 MP-në.
+    expect(M.bigImageSummary({ ...good, fazat: { ...good.fazat, nje: phase('luan', 650, { verdikti: 'shfaqet', permasat: '1920x1080' }) } }).ok).toBe(false);
+    expect(M.bigImageSummary({ ...good, fazat: { ...good.fazat, dy: phase('luan', 604, { verdikti: 'gabim', permasat: null }) } }))
+      .toMatchObject({ ok: false, text: expect.stringContaining('dy foto: video luan, foto gabim') });
+    expect(M.bigImageSummary({ para: free(700), fazat: { nje: good.fazat.nje } }))
+      .toMatchObject({ ok: false, text: expect.stringContaining('ndërrimi: nuk u arrit') });
+    // Pa kujtesën e lirë të TV-së, nuk shpiket një numër.
+    expect(M.bigImageSummary({ para: { teLiraMB: { ok: false, gabim: 'mungon' } }, fazat: good.fazat }).text).not.toContain('kujtesa');
+  });
+
   it('njësia e hapësirës është ajo e adapterit: `INTERNAL`, kurrë USB-ja', () => {
     const usb = { lloji: 'USB_HOST', eLevizshme: true };
     const internal = { lloji: 'INTERNAL', eLevizshme: false };
@@ -599,16 +622,28 @@ describe('suita e plotë mbi një TV të rreme, kundrejt serverit të vërtetë 
     const tv = createTv({ base, duid }).start();
     await tv.waitFor(/^Mbaroi/);
     expect(tv.errors).toEqual([]);
-    const { results, mode } = reportOf(tv);
+    const { results, mode, runId } = reportOf(tv);
     expect(mode).toBe('plote');
     expect(Object.keys(results).sort()).toEqual([
       'q0_motori', 'q10_mbrojtesi', 'q11_pa_internet', 'q1_mbushja', 'q1_skedaret', 'q2_mbijetesa', 'q2_shkarkimi', 'q3_header', 'q4_cors',
-      'q5_luajtja_lokale', 'q6_dekoderat', 'q7_celesat', 'q7_identiteti', 'q8_nisja', 'q9_formatet', 'q9_js', 'serveri',
+      'q5_luajtja_lokale', 'q6_dekoderat', 'q7_celesat', 'q7_identiteti', 'q8_nisja', 'q9_formatet', 'q9_js', 's13_foto12mp', 'serveri',
     ]);
+    // SAM-013: fotot 12 MP pranë videos, si i shfaq player-i. Gjurma ishte në disk para fotos së parë, dhe u fshi pas provës.
+    expect(results.s13_foto12mp.fazat).toMatchObject({
+      nje: { video: { verdikti: 'luan' }, foto: { verdikti: 'shfaqet', permasat: '4000x3000', dekodimi: '40 ms' } },
+      dy: { video: { verdikti: 'luan' }, foto: { verdikti: 'gati', permasat: '4000x3000' } },
+      nderrimi: { video: { verdikti: 'luan' } },
+    });
+    expect(Object.keys(results).at(-1), 'prova që mund ta mbyllë app-in vjen e fundit, pas çdo përgjigjeje tjetër').toBe('s13_foto12mp');
+    expect(tv.photoMarks).toEqual([runId, runId]);
+    expect(tv.store.values.get(M.BIG_IMAGE_MARK)).toBe('');
+    expect(tv.elements.get('pergjigja-s13').className).toBe('pergjigje ok');
+    expect(tv.elements.get('videot').children, 'asnjë element i provave nuk mbetet në faqe').toEqual([]);
     expect(results.q0_motori).toMatchObject({ chromium: 108, origjina: 'file://', shkarkimiIMundshem: { ok: true } });
     const memory = { gjithsejMB: { ok: true, vlera: 1920 }, teLiraMB: { ok: true, vlera: 700 }, js: { ok: true, vlera: { perdorurMB: 12, kufiriMB: 512 } } };
     expect(results.q0_motori.kujtesa).toMatchObject(memory);
     expect(results.q6_dekoderat.kujtesa, 'kujtesa pas videove, për krahasim').toMatchObject(memory);
+    expect(results.s13_foto12mp, 'kujtesa para fotove dhe pas tyre').toMatchObject({ para: memory, pas: memory });
     expect(tv.text('q0')).toContain('RAM 1920 MB');
     expect(results.q2_shkarkimi).toMatchObject({ destinacioni: M.DIR, verifikimi: { ok: true } });
     expect(results.q3_header.authorizationMberriti).toBe(true);
@@ -626,6 +661,7 @@ describe('suita e plotë mbi një TV të rreme, kundrejt serverit të vërtetë 
     expect(results.q9_formatet.skedaret['img.avif'].verdikti).toBe('gabim');
     expect(results.q9_formatet.skedaret['img.webp'].verdikti).toBe('shfaqet');
     expect(Object.keys(results.q9_formatet.skedaret)).not.toContain('h264-1080p-pa-ze.mp4');
+    expect(Object.keys(results.q9_formatet.skedaret)).not.toContain('foto-12mp-a.jpg');
     expect(results.q1_mbushja).toMatchObject({ shkruar: { mb: 20, ndaloi: 'kufiri i sigurisë' }, pastrimi: 'u fshi' });
     expect(tv.text('q5')).toBe('toURI luan · rrugaAbsolute gabim · rrjeti luan · blob luan · siPlayer luan · imazhi lokal shfaqet');
     expect(tv.text('q5av')).toBe('toURI luan · rrugaAbsolute gabim · rrjeti luan');
@@ -649,6 +685,7 @@ describe('suita e plotë mbi një TV të rreme, kundrejt serverit të vërtetë 
     expect(again.text('q2')).toContain('PO, të paprekur');
     expect(again.text('q7')).toContain('i njëjtë');
     expect(again.text('q7k')).toContain('PO, nga nisja e mëparshme');
+    expect(again.text('s13'), 'prova e fotos mbaroi: nisja e radhës nuk ka çfarë të thotë').toBe('…');
     expect(again.downloads).toHaveLength(0);
     again.press(10009);
     expect(again.exits).toBe(1);
@@ -656,7 +693,7 @@ describe('suita e plotë mbi një TV të rreme, kundrejt serverit të vërtetë 
 
   it('një platformë e rreptë: CORS-i i zbatuar, header-i i hequr, një dekoder, DUID-i i njëjtë pas riinstalimit', async () => {
     const duid = 'TVEPROVES00002';
-    const engine = { enforceCors: true, stripsAuthorization: true, decoders: 1, needsExtension: true };
+    const engine = { enforceCors: true, stripsAuthorization: true, decoders: 1, needsExtension: true, imageDecode: false };
     const first = createTv({ base, duid, engine }).start();
     await first.waitFor(/^Mbaroi/);
     expect(first.errors).toEqual([]);
@@ -667,6 +704,9 @@ describe('suita e plotë mbi një TV të rreme, kundrejt serverit të vërtetë 
     expect(results.q3_header).toMatchObject({ authorizationMberriti: false, kerkesa: 1 });
     expect(first.text('q3')).toContain('NUK mbërriti');
     expect(results.q6_dekoderat.maxConcurrentVideos).toBe(1);
+    // Para Chromium 64 `decode()` mungon: foto dekodohet kur vizatohet, si te `ImagePair`, dhe kjo shkruhet.
+    expect(results.s13_foto12mp.fazat.nje.foto).toMatchObject({ verdikti: 'shfaqet', dekodimi: 'pa decode(): motori e dekodon kur e vizaton' });
+    expect(results.s13_foto12mp.fazat.dy.video.verdikti).toBe('luan');
 
     // `.mp4`-ja luan, por player-i ruan pa prapashtesë: përgjigjja është «jo».
     expect(results.q5_luajtja_lokale.video).toMatchObject({ toURI: { verdikti: 'luan' }, siPlayer: { verdikti: 'gabim' } });
@@ -752,9 +792,36 @@ describe('suita e plotë mbi një TV të rreme, kundrejt serverit të vërtetë 
     expect(tv.errors).toEqual([]);
     expect(tv.status()).toContain('NUK u dërgua');
     expect(tv.text('serveri')).toContain('NUK arrihet');
-    for (const question of ['q2', 'q3', 'q4', 'q5', 'q5av', 'q6']) expect(tv.text(question), question).toContain('UNRESOLVED');
+    for (const question of ['q2', 'q3', 'q4', 'q5', 'q5av', 'q6', 's13']) expect(tv.text(question), question).toContain('UNRESOLVED');
     expect(tv.text('q1m')).toContain('20 MB');
     expect(existsSync(join(dir, 'raporte'))).toBe(true);
+  });
+
+  it('foto 12 MP: një app i mbyllur në mes të provës e thotë nisja e radhës; Back nuk quhet mbyllje (SAM-013)', async () => {
+    // Back gjatë provës: pronari doli vetë, ndaj gjurma fshihet bashkë me daljen.
+    const tv = createTv({ base, duid: 'TVEPROVES00007' }).start();
+    await tv.until(() => tv.photoMarks.length === 1, 'foto e parë');
+    expect(tv.store.values.get(M.BIG_IMAGE_MARK)).toMatch(/^r[a-z0-9]+$/);
+    tv.press(10009);
+    expect(tv.exits).toBe(1);
+    expect(tv.store.values.get(M.BIG_IMAGE_MARK)).toBe('');
+    await tv.waitFor(/^Mbaroi/);
+
+    // TV-ja e mbylli app-in në mes të provës: gjurma mbeti, dhe nisja e radhës e thotë te ekrani, raporti dhe ngjarja.
+    const store = createFakeLocalStorage();
+    store.values.set('sam002.nisjet', '3');
+    store.values.set(M.BIG_IMAGE_MARK, 'rmbyllur1');
+    const killed = createTv({ base, duid: 'TVEPROVES00008', store }).start();
+    await killed.waitFor(/^Nisja #4/);
+    expect(killed.text('s13')).toBe('JO: app-i u mbyll gjatë provës së fotos 12 MP, në nisjen e mëparshme');
+    expect(killed.elements.get('pergjigja-s13').className).toBe('pergjigje jo');
+    expect(store.values.get(M.BIG_IMAGE_MARK), 'e thënë një herë, jo në çdo nisje').toBe('');
+    const reports = readdirSync(join(dir, 'raporte')).filter((name) => name.endsWith('.json')).map((name) => JSON.parse(readFileSync(join(dir, 'raporte', name), 'utf8')));
+    const mine = reports.find((report) => report.results.s13_foto12mp?.ekzekutimi === 'rmbyllur1');
+    expect(mine.results).toMatchObject({ s13_foto12mp: { mbaroi: false }, q8_nisja: { provaEFotos: 'u ndërpre: app-i u mbyll në mes të saj' } });
+    const events = readFileSync(join(dir, 'raporte', 'events.jsonl'), 'utf8').trim().split('\n').map((line) => JSON.parse(line).event);
+    expect(events.find((event) => event.runId === mine.runId && event.lloji === 'nisja')?.ndodhi).toContain('u ndërpre');
+    expect([...tv.errors, ...killed.errors]).toEqual([]);
   });
 
   it('TV-ja pa rrjet: nisja ruhet në TV, dhe raporti i nisjes së radhës e mban (SAM-021)', async () => {

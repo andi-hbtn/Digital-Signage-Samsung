@@ -45,9 +45,11 @@ export async function openPage({ chrome, page, script, profile, log, size }) {
     socket.onerror = failed;
   });
   const waiting = new Map();
+  const listeners = new Map();
   let next = 0;
   socket.onmessage = ({ data }) => {
     const message = JSON.parse(data);
+    if (message.method) listeners.get(message.method)?.(message.params);
     if (message.method === 'Runtime.consoleAPICalled') log(message.params.args.map((arg) => arg.value ?? arg.description).join(' '));
     if (message.method === 'Runtime.exceptionThrown') log(`GABIM NË FAQE: ${message.params.exceptionDetails.exception?.description}`);
     const call = waiting.get(message.id);
@@ -76,6 +78,10 @@ export async function openPage({ chrome, page, script, profile, log, size }) {
     send,
     evaluate,
     tab: tab.id,
+    /** Procesi i shfletuesit: proceset që vizatojnë faqen janë pasardhësit e tij. */
+    pid: child.pid,
+    /** Një ngjarje e DevTools-it, p.sh. copat e një fotografie të kujtesës. `null` e heq dëgjuesin. */
+    on: (method, handler) => (handler ? listeners.set(method, handler) : listeners.delete(method)),
     /** Rryma ikën: asnjë `unload`, asnjë shkrim i fundit. */
     kill: () => {
       child.kill('SIGKILL');

@@ -209,7 +209,7 @@ export function tableXhr(routes) {
  * video luajnë bashkë, a e përcjell menaxheri i shkarkimeve `Authorization`-in.
  */
 export function createTv({ base, config = {}, engine = {}, fake = createFakeTizen(), store = createFakeLocalStorage(), keys = createFakeKeyManager(), duid = 'ABCDEF12345678' }) {
-  const { enforceCors = false, decoders = 2, stripsAuthorization = false, screenSaver = 'ok', needsExtension = false, network = 'WIFI' } = engine;
+  const { enforceCors = false, decoders = 2, stripsAuthorization = false, screenSaver = 'ok', needsExtension = false, network = 'WIFI', imageDecode = true } = engine;
   const clock = createClock();
   fake.setDefer((fn) => {
     clock.setTimeout(fn, 0);
@@ -217,7 +217,7 @@ export function createTv({ base, config = {}, engine = {}, fake = createFakeTize
   keys.setDefer((fn) => clock.setTimeout(fn, 0));
   const elements = new Map();
   const playing = new Set();
-  const tv = { clock, fake, store, keys, elements, exits: 0, keydown: null, downloads: [], errors: [], screenSaver: [] };
+  const tv = { clock, fake, store, keys, elements, exits: 0, keydown: null, downloads: [], errors: [], screenSaver: [], photoMarks: [] };
   const listeners = {};
 
   const element = (id) => {
@@ -281,18 +281,27 @@ export function createTv({ base, config = {}, engine = {}, fake = createFakeTize
     }
   }
 
+  /** Fotot 12 MP kanë përmasat e tyre; `decode()` ekziston vetëm te një motor që e ka (`imageDecode`). */
   class FakeImage {
+    style = {};
+    constructor() {
+      if (imageDecode) this.decode = () => new Promise((resolve) => clock.setTimeout(resolve, 40));
+    }
     set src(url) {
+      const photo = /foto-12mp/.test(url);
+      // Gjurma e provës duhet të jetë shkruar para se foto të nisë.
+      if (photo) tv.photoMarks.push(store.api.getItem('sam002.foto12mp'));
       clock.setTimeout(() => {
         if (url.endsWith('.avif')) {
           this.onerror();
           return;
         }
-        this.naturalWidth = 1920;
-        this.naturalHeight = 1080;
+        this.naturalWidth = photo ? 4000 : 1920;
+        this.naturalHeight = photo ? 3000 : 1080;
         this.onload();
       }, 10);
     }
+    removeAttribute() {}
   }
 
   const originHeaders = { Origin: 'file://' };

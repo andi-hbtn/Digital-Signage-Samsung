@@ -133,7 +133,8 @@ function assetOf(locate, base, name, poster) {
  * Manifesti v3 i një fushate. `zones` është lista e artikujve të çdo zone: `['skedari', sekonda]`.
  * Çdo video merr posterin e vet (`<emri>.jpg`), si te platforma (TASK-889).
  *
- * `later` është një fushatë e dytë me po aq zona, që e zë vendin e së parës mes `from` dhe `until` (ms).
+ * `later` është një fushatë e dytë me po aq zona, që e zë vendin e së parës mes `from` dhe `until` (ms), ose në çdo
+ * dritare `[nga, deri]` të `windows`.
  */
 export function manifestOf(content, locate, base) {
   const assets = {};
@@ -156,12 +157,14 @@ export function manifestOf(content, locate, base) {
   const campaigns = [campaignOf(1, content)];
   const schedules = [{ campaignId: 1, priority: 0, always: true }];
   if (content.later) {
-    const { from, until } = content.later;
+    const { from, until, windows = [[from, until]] } = content.later;
     campaigns.push(campaignOf(2, content.later));
-    schedules.push({
-      campaignId: 2, priority: 1, always: false, timezone: 'Europe/Tirane', daysOfWeek: 0,
-      activeFrom: new Date(from).toISOString(), activeUntil: new Date(until).toISOString(), startTimeLocal: null, endTimeLocal: null,
-    });
+    for (const [start, end] of windows) {
+      schedules.push({
+        campaignId: 2, priority: 1, always: false, timezone: 'Europe/Tirane', daysOfWeek: 0,
+        activeFrom: new Date(start).toISOString(), activeUntil: new Date(end).toISOString(), startTimeLocal: null, endTimeLocal: null,
+      });
+    }
   }
   const revision = createHash('sha256').update(JSON.stringify([campaigns, assets, schedules])).digest('hex');
   return { schemaVersion: 3, revision, schedules, campaigns, assets };

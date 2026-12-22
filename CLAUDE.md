@@ -15,7 +15,7 @@ packaging and installation tools, one Tizen adapter (storage, identity, secrets,
 and a simulator that runs the built player in real Chromium over a disk-backed fake `tizen`. SAM-021
 reviewed all of it against Samsung's own pages; SAM-022 reviewed that review, and its rule stands: a read
 that failed is never «nothing there» (pairing, content and the play queue all depended on it). What the TV does is SAM-002's: its measurement app is
-written (`measure/sam002/`, plain ES5, eleven questions), but no TV has run it yet.
+written (`measure/sam002/`, plain ES5, eleven questions, plus SAM-013's 12 MP photo next to a video), but no TV has run it yet.
 The technology choice and its sources are `docs/teknologjia-tizen.md`. The decision is ADR-018, **accepted** on
 2026-12-17, now at `../digital-signage/docs/adr/ADR-018-samsung-tizen-player.md`.
 `tasks/MASTER_PLAN.md` holds the live state; this paragraph does not.
@@ -65,7 +65,8 @@ npm run check:syntax      # LG's Chromium 53 gate + config.xml + every file the 
 npm run simulate          # the built player in real Chromium over a disk-backed fake Tizen: zones, offline,
                           # power cuts, Home, the clock, schedules, suspension, an engine without
                           # post-Chromium-53 features, a TV that boots before the router, an unknown image format,
-                          # a 1280×720 screen. 17 scenarios, ~3 min, needs ffmpeg + Chromium; not in the gate, proves no TV
+                          # a 1280×720 screen, a disk that does not answer, memory over hundreds of item changes.
+                          # 19 scenarios, ~4 min, needs ffmpeg + Chromium; not in the gate, proves no TV
 API_BASE_URL=https://… npm run package:tv   # tizen package -t wgt -s absignage, then verify the .wgt and its author
 npm run sssp-config       # sssp_config.xml next to build/wgt-signage/ABSignage.wgt: <ver>, <size>, sha256
 npm run install:tv -- --target <ip>[:26101]  # sdb connect + tizen install + tizen run; stops with a checklist

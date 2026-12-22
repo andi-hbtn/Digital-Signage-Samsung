@@ -27,12 +27,12 @@
   'use strict';
 
   var MB = 1048576;
-  var VERSION = '0.2.0';
+  var VERSION = '0.3.0';
   var DIR = 'wgt-private/sam002';
   var KEY_ENTER = 13;
   var KEY_DOWN = 40;
   var KEY_BACK = 10009;
-  var KEYS = ' · OK = suita e plotë (~10 min) · Poshtë = prova e mbrojtësit (10) · Back = dil';
+  var KEYS = ' · OK = suita e plotë (~11 min) · Poshtë = prova e mbrojtësit (10) · Back = dil';
 
   // ================================================================ funksione të pastra
 
@@ -1068,12 +1068,21 @@
       }),
     };
     env.report.nisja = { nr: count, ePara: out.ePara };
+    var interrupted = storeGet(env, BIG_IMAGE_MARK);
+    if (interrupted) {
+      storeSet(env, BIG_IMAGE_MARK, '');
+      out.provaEFotos = 'u ndërpre: app-i u mbyll në mes të saj';
+      rec(env, 's13_foto12mp', { mbaroi: false, ekzekutimi: interrupted,
+        arsyeja: 'app-i u mbyll gjatë provës së fotos 12 MP: nga TV-ja, ose nga një ndërprerje rryme' });
+      env.ui.answer('s13', 'JO: app-i u mbyll gjatë provës së fotos 12 MP, në nisjen e mëparshme', 'jo');
+    }
     rec(env, 'q8_nisja', out);
     var kept = out.paketa.teDhenat;
     env.ui.answer('q8', 'nisja #' + count + (previous ? ', e mëparshmja ' + previous : ', e para') +
       ', ' + out.oreNgaEPara + ' orë nga e para' +
       (kept === 'MBIJETUAN' || kept === 'HUMBËN' ? ' · paketë e re: të dhënat e të vjetrës ' + kept : ''), 'info');
-    sendEvent(env, { lloji: 'nisja', nisja: count, ePara: out.ePara, eMeparshme: previous, regjimi: env.report.mode }, function () {
+    sendEvent(env, { lloji: 'nisja', nisja: count, ePara: out.ePara, eMeparshme: previous, regjimi: env.report.mode,
+      ndodhi: interrupted ? 'prova e fotos 12 MP u ndërpre: app-i u mbyll në mes të saj' : undefined }, function () {
       done();
     });
   }
@@ -2037,8 +2046,10 @@
           else playVideo(env, url, store);
         };
       }
-      // `h264-1080p-pa-ze.mp4` i shërben pyetjes 6; këtu do ishte përsëritje.
-      for (i = 0; i < files.length; i += 1) if (files[i].name !== 'h264-1080p-pa-ze.mp4') tasks.push(fileTask(files[i]));
+      // `h264-1080p-pa-ze.mp4` i shërben pyetjes 6 dhe fotot hapit të SAM-013; këtu do ishin përsëritje.
+      for (i = 0; i < files.length; i += 1) {
+        if (files[i].name !== 'h264-1080p-pa-ze.mp4' && BIG_IMAGES.indexOf(files[i].name) === -1) tasks.push(fileTask(files[i]));
+      }
       series(env, tasks, function () {
         rec(env, 'q9_formatet', out);
         var parts = [];
@@ -2100,6 +2111,208 @@
         out.paZe = { skedari: 'h264-1080p-pa-ze.mp4', maksimumi: maxConcurrent(silent), raundet: silent };
         finish();
       });
+    });
+  }
+
+  // ---------------------------------------------------------------- SAM-013: foto 12 MP pranë videos
+
+  /** Dy foto të ndryshme, që motori të mos e ndajë figurën e dekoduar mes tyre. */
+  var BIG_IMAGES = ['foto-12mp-a.jpg', 'foto-12mp-b.jpg'];
+  /** Shkruhet para provës së fotos dhe fshihet pas saj. Kur e gjen nisja e radhës, app-i u mbyll në mes të provës. */
+  var BIG_IMAGE_MARK = 'sam002.foto12mp';
+  var BIG_IMAGE_PHASES = [['nje', 'një foto'], ['dy', 'dy foto'], ['nderrimi', 'ndërrimi']];
+
+  /**
+   * Një foto si e ngarkon `ImagePair` i player-it (LG-054): `<img>` në faqe, dhe `decode()` kur motori e ka. `visible`:
+   * del në ekran; përndryshe pret e fshehur, si imazhi i radhës. Matet koha nga `src` te `load`, dhe nga `load` te
+   * `decode()`.
+   */
+  function loadBigImage(env, url, visible, cb) {
+    var image = new env.window.Image();
+    var started = env.now();
+    var out = { verdikti: 'timeout', permasat: null, ngarkimiMs: null, dekodimi: null };
+    var timer = null;
+    var done = once(function () {
+      if (timer !== null) env.clear(timer);
+      cb(image, out);
+    });
+    timer = env.later(done, 20000);
+    image.style.width = '640px';
+    image.style.height = '360px';
+    image.style.objectFit = 'contain';
+    image.style.display = visible ? 'block' : 'none';
+    image.onload = function () {
+      var loaded = env.now();
+      out.ngarkimiMs = loaded - started;
+      out.permasat = image.naturalWidth + 'x' + image.naturalHeight;
+      out.verdikti = image.naturalWidth > 0 ? (visible ? 'shfaqet' : 'gati') : 'bosh';
+      if (typeof image.decode !== 'function') {
+        out.dekodimi = 'pa decode(): motori e dekodon kur e vizaton';
+        done();
+        return;
+      }
+      var decoding = attempt(function () {
+        return image.decode();
+      });
+      if (!decoding.ok || !decoding.vlera || typeof decoding.vlera.then !== 'function') {
+        out.dekodimi = decoding.ok ? 'decode() nuk ktheu premtim' : 'decode() hodhi: ' + decoding.gabim;
+        done();
+        return;
+      }
+      decoding.vlera.then(function () {
+        out.dekodimi = (env.now() - loaded) + ' ms';
+        done();
+      }, function (e) {
+        out.dekodimi = 'decode() dështoi: ' + errorText(e);
+        done();
+      });
+    };
+    image.onerror = function () {
+      out.verdikti = 'gabim';
+      done();
+    };
+    var host = env.doc.getElementById('videot');
+    if (host) host.appendChild(image);
+    image.src = url;
+  }
+
+  /** Si `ImagePair.empty()`: pa `src` dhe e fshehur. `remove`: edhe elementi del nga faqja. */
+  function dropImage(env, image, remove) {
+    try {
+      image.style.display = 'none';
+      image.removeAttribute('src');
+      if (remove) env.doc.getElementById('videot').removeChild(image);
+    } catch (e) {
+      // u hoq tashmë
+    }
+  }
+
+  /**
+   * Përgjigjja në ekran. Kalon kur videoja luajti në çdo fazë dhe të dyja fotot u hapën 4000×3000. Kujtesa jepet si
+   * rënia më e madhe e kujtesës së lirë të TV-së nga fillimi: aty duket figura e dekoduar, jo te kujtesa e JavaScript-it.
+   */
+  function bigImageSummary(out) {
+    var parts = [];
+    var ok = true;
+    var lowest = null;
+    for (var i = 0; i < BIG_IMAGE_PHASES.length; i += 1) {
+      var label = BIG_IMAGE_PHASES[i][1];
+      var phase = out.fazat[BIG_IMAGE_PHASES[i][0]];
+      if (!phase) {
+        parts.push(label + ': nuk u arrit');
+        ok = false;
+        continue;
+      }
+      var text = label + ': video ' + phase.video.verdikti;
+      if (phase.video.verdikti !== 'luan') ok = false;
+      if (phase.foto) {
+        text += ', foto ' + (phase.foto.permasat ? phase.foto.permasat + ' ' : '') + phase.foto.verdikti;
+        if ((phase.foto.verdikti !== 'shfaqet' && phase.foto.verdikti !== 'gati') || phase.foto.permasat !== '4000x3000') ok = false;
+      }
+      parts.push(text);
+      var free = phase.kujtesa && phase.kujtesa.teLiraMB;
+      if (free && free.ok && typeof free.vlera === 'number' && (lowest === null || free.vlera < lowest.mb)) lowest = { mb: free.vlera, label: label };
+    }
+    var before = out.para && out.para.teLiraMB;
+    if (lowest !== null && before && before.ok && typeof before.vlera === 'number') {
+      parts.push('kujtesa e lirë ' + round1(lowest.mb - before.vlera) + ' MB (' + lowest.label + ')');
+    }
+    return { text: parts.join(' · '), ok: ok };
+  }
+
+  /**
+   * SAM-013, kriteri 3, para orës së plotë me player-in: një foto 4000×3000 pranë një videoje 1080p, si i shfaq
+   * player-i. «Një foto»: A në ekran. «Dy foto»: B ngarkohet dhe dekodohet e fshehur, si imazhi i radhës, ndërsa A
+   * shihet. «Ndërrimi»: B del dhe A lirohet. Pas çdo faze: a eci videoja, dhe kujtesa.
+   *
+   * Një foto 12 MP e dekoduar zë rreth 46 MB, dhe TV-ja e mbyll mbi 120 MB një app të instaluar me Developer Mode
+   * ([Samsung](https://developer.samsung.com/smarttv/develop/faq/other-features.html)). Po e mbylli, app-i nuk e shkruan
+   * dot vetë: e thotë nisja e radhës, nga gjurma `BIG_IMAGE_MARK`. Hapi është i fundit i suitës, që një mbyllje të mos
+   * marrë me vete asnjë përgjigje tjetër.
+   *
+   * Çdo pritje ka afatin e vet: manifesti 10 s, çdo foto 20 s, çdo fazë 10 s, ngjarja 15 s, gjithsej nën 2 minuta dhe
+   * nën afatin e suitës (3). Pra gjurma e fshin vetë hapi sa kohë app-i jeton; mbetet vetëm kur app-i mbyllet.
+   */
+  function stepBigImage(env, done) {
+    if (!env.state.serverOk) {
+      skipWithoutServer(env, 's13_foto12mp', 's13', done);
+      return;
+    }
+    var base = env.config.serverUrl + '/media/';
+    var windowMs = 10000;
+    var out = { para: null, fazat: {} };
+    var images = [];
+    var video = null;
+
+    /** Një fazë: përgatitja, pastaj dritarja ku videoja duhet të ecë, pastaj kujtesa. */
+    function phase(name, prepare) {
+      return function (next) {
+        prepare(function (photo) {
+          var first = sampleVideo(video);
+          env.later(function () {
+            var record = { video: describePlayback(video, first, sampleVideo(video), windowMs), kujtesa: memory(env) };
+            if (photo) record.foto = photo;
+            out.fazat[name] = record;
+            next();
+          }, windowMs);
+        });
+      };
+    }
+    function photo(file, visible) {
+      return function (ready) {
+        loadBigImage(env, base + file, visible, function (image, result) {
+          images.push(image);
+          ready(result);
+        });
+      };
+    }
+    function finish() {
+      stopVideo(video);
+      for (var i = 0; i < images.length; i += 1) dropImage(env, images[i], true);
+      // Pushim: figura e dekoduar dhe dekoderi lirohen me vonesë.
+      env.later(function () {
+        out.pas = memory(env);
+        env.state.bigImage = false;
+        storeSet(env, BIG_IMAGE_MARK, '');
+        var summary = bigImageSummary(out);
+        rec(env, 's13_foto12mp', out);
+        env.ui.answer('s13', summary.text, summary.ok ? 'ok' : 'jo');
+        sendEvent(env, { lloji: 'foto-12mp', ndodhi: 'mbaroi, app-i mbijetoi' }, function () {
+          done();
+        });
+      }, 3000);
+    }
+
+    request(env, 'GET', base + 'manifest.json', {}, function (r) {
+      var manifest = r.ok ? parseJson(r.text) : null;
+      var names = [];
+      var files = manifest && manifest.files ? manifest.files : [];
+      for (var i = 0; i < files.length; i += 1) names.push(files[i].name);
+      if (names.indexOf(BIG_IMAGES[0]) === -1 || names.indexOf(BIG_IMAGES[1]) === -1) {
+        rec(env, 's13_foto12mp', { kapercyer: 'fotot 12 MP mungojnë te serveri i provës' });
+        env.ui.answer('s13', 'UNRESOLVED: fotot 12 MP mungojnë te laptopi (npm run measure:media)', 'pyetje');
+        done();
+        return;
+      }
+      out.para = memory(env);
+      storeSet(env, BIG_IMAGE_MARK, env.runId);
+      env.state.bigImage = true;
+      sendEvent(env, { lloji: 'foto-12mp', ndodhi: 'nisi: po u mbyll app-i tani, e mbylli TV-ja' });
+      video = startVideo(env, base + 'h264-1080p.mp4?foto', 640);
+      // Videoja ngrohet, dhe gjurma ka kohë të shkruhet në disk, para fotos së parë.
+      env.later(function () {
+        series(env, [
+          phase('nje', photo(BIG_IMAGES[0], true)),
+          phase('dy', photo(BIG_IMAGES[1], false)),
+          phase('nderrimi', function (ready) {
+            if (images.length === 2) {
+              images[1].style.display = 'block';
+              dropImage(env, images[0], false);
+            }
+            ready(null);
+          }),
+        ], finish);
+      }, 3000);
     });
   }
 
@@ -2337,6 +2550,7 @@
       withDeadline(env, 'Formatet (9)', 5 * minute, stepFormats),
       withDeadline(env, 'Dekoderat (6)', 5 * minute, stepDecoders),
       withDeadline(env, 'Mbushja e diskut (1)', 20 * minute, stepFill),
+      withDeadline(env, 'Foto 12 MP pranë videos (SAM-013)', 3 * minute, stepBigImage),
     ];
     // Suita nuk matet nën kontrollin e pyetjes 10: mbrojtësi do dilte mbi provat e gjata.
     if (env.state.screenSaver === 'ndezur') steps.unshift(withDeadline(env, 'Mbrojtësi i ekranit (10)', 30000, stepScreenSaver));
@@ -2375,6 +2589,7 @@
           env.ui.status('Po pastroj skedarin e mbushjes para daljes…');
           return;
         }
+        if (env.state.bigImage) storeSet(env, BIG_IMAGE_MARK, '');
         env.exit();
         return;
       }
@@ -2417,6 +2632,8 @@
     chromiumVersion: chromiumVersion,
     corsVerdict: corsVerdict,
     internalUnit: internalUnit,
+    bigImageSummary: bigImageSummary,
+    BIG_IMAGE_MARK: BIG_IMAGE_MARK,
     steps: {
       leftovers: stepLeftovers,
       engine: stepEngine,
@@ -2430,6 +2647,7 @@
       files: stepFiles,
       download: stepDownload,
       fill: stepFill,
+      bigImage: stepBigImage,
     },
     start: start,
   };

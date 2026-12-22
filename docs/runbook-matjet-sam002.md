@@ -1,6 +1,6 @@
 # Udhëzues: matjet e SAM-002 në TV-në Samsung
 
-**Gjendja: DRAFT (2026-12-20, app-i 0.2.0), i pandjekur ende në asnjë TV.** App-i i matjes dhe serveri i provës janë
+**Gjendja: DRAFT (2026-12-21, app-i 0.3.0), i pandjekur ende në asnjë TV.** App-i i matjes dhe serveri i provës janë
 provuar me një TV të rreme në teste dhe në një Chromium të vërtetë. Çfarë bën TV-ja e thotë vetëm kjo
 seancë.
 
@@ -18,7 +18,7 @@ Puna me dorë zgjat rreth gjysmë ore. Mbrojtësi i ekranit (§ 4) dhe dita e 7-
 ## 2. Nisja
 
 ```bash
-npm run measure:media       # një herë: 9 skedarë prove, ~71 MB, te build/measure-media/
+npm run measure:media       # një herë: 11 skedarë prove, ~80 MB, te build/measure-media/
 npm run measure:server      # lëre hapur gjithë seancën; shkruan vetë komandën me IP-në e laptopit
 ```
 
@@ -32,15 +32,21 @@ npm run install:measure -- sam002 --target <ip-e-TV-së>
 Për ta provuar pyetjen 4 edhe kundrejt API-së së vërtetë, shto te paketimi
 `--api-url https://<serveri>/api/v1/health`. Është rrugë publike; app-i nuk mban asnjë token të vërtetë.
 
-App-i hapet dhe e nis vetë suitën, rreth 10 minuta (parashikim). **Mos e fik TV-në gjatë saj:** prova e
-fundit mbush deri në 2 GB disk dhe pastron pas vetes. Nëse rryma ikën pikërisht atëherë, nisja tjetër e
+App-i hapet dhe e nis vetë suitën, rreth 11 minuta (parashikim). **Mos e fik TV-në gjatë saj:** prova e
+mbushjes shkruan deri në 2 GB në disk dhe pastron pas vetes. Nëse rryma ikën pikërisht atëherë, nisja tjetër e
 fshin skedarin e mbetur.
+
+Prova e fundit, **«Foto 12 MP pranë videos»** (SAM-013), mund ta mbyllë vetë app-in: dy foto 4000×3000 të
+dekoduara zënë rreth 92 MB, dhe TV-ja e mbyll mbi 120 MB një app të instaluar me Developer Mode **[zyrtar]**. Kjo
+mbyllje është vetë përgjigjja, jo një defekt i provës. Prandaj prova vjen e fundit, pasi çdo përgjigje tjetër është
+dërguar.
 
 | Ekrani thotë | Çfarë bën |
 | --- | --- |
 | «Serveri i provës … NUK arrihet» | kontrollo që të dy janë në të njëjtin rrjet dhe që firewall-i i laptopit lejon portën 8099; pastaj OK |
 | «Mbaroi. Raporti: te laptopi» | fotografo ekranin; numrat janë te `build/measure-reports/` |
 | «Mbaroi. Raporti: NUK u dërgua» | fotografo ekranin; ajo foto është raporti |
+| App-i zhduket gjatë «Foto 12 MP pranë videos» | shëno orën dhe hape përsëri me dorë. Ekrani shkruan «JO: app-i u mbyll gjatë provës së fotos 12 MP», dhe terminali i serverit «u ndërpre». Mos e rinis suitën më shumë se një herë: një mbyllje e dytë vetëm e konfirmon të parën |
 
 Tastet: **OK** = suita e plotë përsëri, **Poshtë** = mbrojtësi i ekranit (§ 4), **Back** = dil.
 
@@ -48,7 +54,7 @@ Tastet: **OK** = suita e plotë përsëri, **Poshtë** = mbrojtësi i ekranit (�
 
 | # | Hapi | Pyetja | Çfarë shënon ti |
 | --- | --- | --- | --- |
-| 1 | Suita e plotë | 1–7, 9; Key Manager-i te 7 | asgjë; raporti vjen vetë |
+| 1 | Suita e plotë | 1–7, 9; Key Manager-i te 7; foto 12 MP (SAM-013) | asgjë; raporti vjen vetë. Vetëm nëse app-i zhduket te prova e fotos: shih tabelën e § 2 |
 | 2 | Ndiz «Autorun Last App» (ku gjendet sipas vitit: `docs/teknologjia-tizen.md`). Shkëput TV-në nga priza, prit 10 s, ndize. **Tri herë** | 8; mbijetesa e skedarëve (1, 2) | a u hap app-i **vetë**, çdo herë. Nëse jo, hape me dorë: mbijetesën e mat vetë |
 | 3 | Instalo edhe «hello Tizen» (`npm run package:measure -- hello`, pastaj `install:measure -- hello --target …`). Shkëput TV-në nga rrjeti te cilësimet e saj. Hap «hello Tizen», pastaj app-in e matjes | 11 | a u hap secili, dhe çfarë shkruante një dritare nëse doli. «Hello Tizen» mban vlerën e fabrikës, app-i i matjes atë të player-it (`use.network=false`): dallimi është përgjigjja. Rilidhe rrjetin pas hapit |
 | 4 | Rindërto app-in e matjes dhe instaloje **pa e çinstaluar** (`package:measure`, pastaj `install:measure`) | 8 | asgjë; ekrani tregon nëse historiku i nisjeve mbijetoi (`q8_nisja.paketa`). Samsung-u thotë që versioni i vjetër çinstalohet vetë: ky hap tregon nëse të dhënat shkojnë me të |

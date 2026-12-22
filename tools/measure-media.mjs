@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /**
- * Mediat e provës për SAM-002 (pyetjet 5, 6 dhe 9), të prodhuara me ffmpeg te `build/measure-media/`.
+ * Mediat e provës për SAM-002 (pyetjet 5, 6 dhe 9) dhe për hapin e SAM-013 (foto 12 MP pranë videos), të prodhuara me
+ * ffmpeg te `build/measure-media/`.
  *
  * Pse të prodhuara dhe jo të shkarkuara: «HEVC nuk luan» vlen vetëm kur dihet që skedari ishte një HEVC
  * Main 4.0 i vlefshëm. Një video e marrë nga interneti mund të ketë 10 bit ose një audio që TV-ja nuk e
@@ -53,6 +54,13 @@ export const MEDIA = [
     codec: ['-c:v', 'libwebp', '-quality', '80'] },
   { name: 'img.avif', kind: 'image', size: '1920x1080', mime: 'image/avif', label: 'AVIF 1920×1080',
     codec: ['-c:v', 'libaom-av1', '-still-picture', '1', '-crf', '30', '-cpu-used', '8', '-pix_fmt', 'yuv420p'] },
+  // SAM-013: një foto telefoni 12 MP, si ato që serveri i pranon pa kufi përmase. Kokrriza e bën ~5 MB si një foto e
+  // vërtetë: pa të, JPEG-u do ishte 0,7 MB dhe dekodimi më i lehtë se në jetë. Dy të ndryshme, që motori të mos e ndajë
+  // figurën e dekoduar: hapi i mban të dyja njëherësh, si `ImagePair` i player-it (LG-054).
+  { name: 'foto-12mp-a.jpg', kind: 'image', size: '4000x3000', mime: 'image/jpeg', label: 'JPEG 4000×3000 (12 MP)',
+    codec: ['-vf', 'noise=alls=20:allf=u', '-q:v', '2'] },
+  { name: 'foto-12mp-b.jpg', kind: 'image', size: '4000x3000', mime: 'image/jpeg', label: 'JPEG 4000×3000 (12 MP), e dyta',
+    codec: ['-vf', 'hue=h=120,noise=alls=20:allf=u', '-q:v', '2'] },
 ];
 
 /** Argumentet e ffmpeg-ut për një skedar. Burimi është `testsrc2`: lëvizje e vazhdueshme dhe orë në kuadër. */

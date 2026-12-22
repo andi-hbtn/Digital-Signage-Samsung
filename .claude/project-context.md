@@ -2,6 +2,16 @@
 
 The operational index: what is done, what is measured, what is blocked. Newest first.
 
+**SAM-013 IN_PROGRESS: qëndrueshmëria, pjesa pa TV** (2026-12-21, dega `sam-013-qendrueshmeria`). **8/22 task-e, 36,4 %.**
+- Simulatori: prova `kujtesa` (19 gjithsej). Gjykon DOM-in, dëgjuesit, elementet e medias dhe objektet e faqes pa kodin e
+  përpiluar. 2 minuta, ~183 luajtje: +9 deri +11 KB objekte (52–61 B për luajtje), +0 nyje, +0 dëgjues. Kap dy rrjedhje
+  të qëllimshme.
+- Gjetja e parë, «kujtesa e JavaScript-it rritet ~450 B për luajtje», nuk ishte e player-it: ishte kodi i përpiluar (JIT)
+  dhe konsola. E treguan dy fotografi të kujtesës; prova i lë te `build/simulate/kujtesa/` për çdo dështim.
+- App-i i matjes 0.3.0: foto 12 MP pranë videos, hapi i fundit i suitës. Një mbyllje nga TV-ja e thotë nisja e radhës.
+  Në Chromium-in e laptopit, një foto 12 MP në ekran i shtoi faqes ~117 MB: rrezik real për kufirin 120 MB të TV-së.
+- Pin-i pa ndryshim (`bad125a`); asnjë ndryshim te bërthama.
+
 **SAM-022 DONE: rishikimi i zgjidhjes dhe i kodit** (2026-12-21, dega `sam-022-rishikimi`). **8/22 task-e, 36,4 %.**
 - Te bërthama, te LG-ja: **LG-056** (një lexim i dështuar në nisje fshinte çiftimin), **LG-057** (një lexim i dështuar
   zbrazte ekranin deri në 24 orë; radha harrohej kur disku heshte), **LG-055** (disku plot), **LG-054**, **LG-053**.

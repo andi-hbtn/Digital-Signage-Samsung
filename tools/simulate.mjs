@@ -29,7 +29,7 @@ const MEDIA = join(OUT, 'media');
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 
 /** Video H.264 me zë, si ato që ngarkohen te paneli; `hue` i bën të dallueshme me sy. */
-const VIDEOS = { 'reklama-a.mp4': [8, 0], 'reklama-b.mp4': [12, 120], 'reklama-c.mp4': [10, 240], 'e-gjate.mp4': [20, 60], 'kompozit.mp4': [11, 180] };
+const VIDEOS = { 'reklama-a.mp4': [8, 0], 'reklama-b.mp4': [12, 120], 'reklama-c.mp4': [10, 240], 'e-gjate.mp4': [20, 60], 'kompozit.mp4': [11, 180], 'shkurt.mp4': [2, 300] };
 const IMAGES = ['oferta.avif', 'menu.jpg', 'logo.png'];
 /** Skedar i plotë, me hash-in e vet, që motori nuk e hap dot: AVIF-i për një TV Tizen 5.0–6.0. */
 const UNKNOWN_FORMAT = 'i-panjohur.avif';
@@ -43,6 +43,8 @@ const ZONES = {
 const VIDEO_ZONES = { mode: 'FOUR_ZONE_VERTICAL', zones: [[['reklama-a.mp4', 8]], [['reklama-b.mp4', 12]], [['reklama-c.mp4', 10]]] };
 const COMPOSITE = { ...VIDEO_ZONES, composite: 'kompozit.mp4' };
 const LONG = { mode: 'FULL_SCREEN', zones: [[['e-gjate.mp4', 20], ['menu.jpg', 5]]] };
+/** Kalime sa më të shpeshta: imazhe 1-sekondëshe dhe një video 2-sekondëshe, në po aq zona sa `COMPOSITE`. */
+const CHURN = { mode: 'FOUR_ZONE_VERTICAL', zones: [[['shkurt.mp4', 2], ['menu.jpg', 1]], [['oferta.avif', 1], ['logo.png', 1]], [['logo.png', 1], ['menu.jpg', 1], ['oferta.avif', 1]]] };
 
 function ffmpeg(...args) {
   const { status, stderr } = spawnSync('ffmpeg', ['-y', '-hide_banner', '-loglevel', 'error', ...args], { encoding: 'utf8' });
@@ -85,6 +87,33 @@ function bundlePageScript() {
     build: { write: false, minify: false, target: 'esnext', lib: { entry: join(ROOT, 'tools/simulate/page.ts'), formats: ['iife'], name: 'simulatorPage' } },
   }).then(([bundle]) => bundle.output[0].code);
   return pageScript;
+}
+
+/**
+ * RSS-ja e proceseve nën shfletuesin `pid`, në KB, sipas llojit (`renderer`, `gpu-process`…): te `renderer` rrinë
+ * faqja, imazhet e dekoduara dhe dekoderi i videos.
+ */
+function processKb(browserPid) {
+  const { stdout, status } = spawnSync('ps', ['-eo', 'pid=,ppid=,rss=,args='], { encoding: 'utf8' });
+  if (status !== 0) return null;
+  const rows = stdout.trim().split('\n').map((line) => {
+    const [pid, ppid, rss, ...args] = line.trim().split(/\s+/);
+    return { pid: Number(pid), ppid: Number(ppid), rss: Number(rss), args: args.join(' ') };
+  });
+  const family = new Set([browserPid]);
+  for (let grew = true; grew; ) {
+    grew = false;
+    for (const row of rows) {
+      if (!family.has(row.pid) && family.has(row.ppid)) grew = family.add(row.pid) !== null;
+    }
+  }
+  const byType = {};
+  for (const row of rows.filter((candidate) => family.has(candidate.pid))) {
+    const type = /--type=([\w-]+)/.exec(row.args)?.[1] ?? 'browser';
+    byType[type] = (byType[type] ?? 0) + row.rss;
+    if (type === 'renderer') byType[`renderer-${String(row.pid)}`] = row.rss;
+  }
+  return byType;
 }
 
 /**
@@ -157,6 +186,40 @@ async function createTv(name, track, content, { oldEngine = false, size } = {}) 
     /** Çfarë lexon njeriu në ekran, dhe sa piksela dalin jashtë tij. */
     screen: () => page.evaluate(`({ text: document.body.innerText, size: [innerWidth, innerHeight],
       outside: Math.max(document.documentElement.scrollWidth - innerWidth, document.documentElement.scrollHeight - innerHeight) })`),
+    /** Kujtesa pas një pastrimi të plotë (GC): JavaScript-i, DOM-i, elementet e medias dhe proceset që vizatojnë. */
+    memory: async (compositeKey) => {
+      // Motori mban 1 000 mesazhet e fundit të konsolës, edhe pa DevTools: kosto e kufizuar, që para se të mbushet
+      // duket si rrjedhje. Hiqen para çdo matjeje, që rritja e mbetur të jetë vetëm e player-it.
+      await page.send('Runtime.discardConsoleEntries');
+      await page.send('HeapProfiler.collectGarbage');
+      const [{ usedSize }, counters, media] = await Promise.all([
+        page.send('Runtime.getHeapUsage'),
+        page.send('Memory.getDOMCounters'),
+        page.evaluate(`({ videos: document.getElementsByTagName('video').length, images: document.images.length,
+          composite: Array.from(document.querySelectorAll('video')).some((video) => (video.currentSrc || video.src).endsWith(${JSON.stringify(compositeKey)})) })`),
+      ]);
+      const processes = processKb(page.pid);
+      // Procesi `renderer` më i madh është ai i faqes; të tjerët janë të shfletuesit vetë.
+      const renderers = Object.entries(processes ?? {}).filter(([type]) => type.startsWith('renderer-')).map(([, kb]) => kb);
+      return {
+        t: Date.now(), heapBytes: usedSize, nodes: counters.nodes, listeners: counters.jsEventListeners, ...media,
+        rendererKb: renderers.length > 0 ? Math.max(...renderers) : null, processes,
+      };
+    },
+    /**
+     * Fotografia e kujtesës së JavaScript-it, pas një GC: hapet te DevTools (Memory → Load), dhe dy të tilla krahasohen
+     * aty. Kur prova e kujtesës dështon, ato tregojnë çfarë u shtua dhe kush e mban.
+     */
+    heapSnapshot: async (file) => {
+      const chunks = [];
+      page.on('HeapProfiler.addHeapSnapshotChunk', ({ chunk }) => chunks.push(chunk));
+      try {
+        await page.send('HeapProfiler.takeHeapSnapshot', { reportProgress: false });
+      } finally {
+        page.on('HeapProfiler.addHeapSnapshotChunk', null);
+      }
+      writeFileSync(join(dir, file), chunks.join(''));
+    },
     /** Motori e merr vesh vetë që lidhja u kthye, para se të përgjigjet serveri. */
     tellOnline: () => page.evaluate("void dispatchEvent(new Event('online'))"),
     /** Luajtjet e raportuara: ato që mori platforma, dhe ato që ende presin në diskun e pajisjes. */
@@ -716,6 +779,106 @@ async function busyDisk(name) {
   }
 }
 
+/**
+ * Sa guxojnë të rriten objektet e faqes gjatë provës së kujtesës. Mbi zhurmën e matjes (~10 KB: elementet e medias që
+ * po ndërrohen në çastin e fotografisë) dhe nën çdo rrjedhje që vlen: ~350 B për luajtje në 2 minuta, ~70 B në 10.
+ */
+const LEAK_BYTES = 64 * 1024;
+
+/**
+ * Fotografia e kujtesës, sipas llojit të nyjes. `code` është ajo që motori përpilon vetë (JIT, bytecode, feedback): rritet
+ * sa më gjatë punon faqja dhe ndalet kur kodi i nxehtë është përpiluar. Gjithçka tjetër janë objektet e faqes, edhe DOM-i.
+ */
+function snapshotBytes(path) {
+  const { snapshot: { meta }, nodes } = JSON.parse(readFileSync(path, 'utf8'));
+  const width = meta.node_fields.length;
+  const [typeAt, sizeAt] = [meta.node_fields.indexOf('type'), meta.node_fields.indexOf('self_size')];
+  const bytes = { code: 0, objects: 0 };
+  for (let index = 0; index < nodes.length; index += width) {
+    bytes[meta.node_types[0][nodes[index + typeAt]] === 'code' ? 'code' : 'objects'] += nodes[index + sizeAt];
+  }
+  return bytes;
+}
+
+/**
+ * Kujtesa nuk rritet me kalimet e artikujve — SAM-013.
+ *
+ * TV-ja me Developer Mode e mbyll app-in mbi 120 MB, dhe një ekran luan me muaj: një rrjedhje e vogël për çdo kalim
+ * (dhjetëra mijë në ditë) e rrëzon brenda pak ditësh. Këtu kalimet bëhen me qindra: imazhe 1-sekondëshe dhe një video
+ * 2-sekondëshe, dhe çdo 30 s videoja e përbërë e zë vendin për 10 s, pra zonat rindërtohen dy herë.
+ *
+ * Mat pas çdo pastrimi të kujtesës (GC). DOM-i, dëgjuesit dhe elementet e medias gjykohen nga **dyshemeja** e gjysmës
+ * së parë dhe e së dytës, për çdo pamje veç: një rrjedhje e ngre dyshemenë, ndërsa një ndërrim në mes jep vetëm një
+ * kulm. Kujtesa e JavaScript-it rritet edhe pa rrjedhje, sepse motori përpilon kodin që punon më shumë (JIT); ndaj ajo
+ * gjykohet nga dy fotografi të kujtesës, në fillim dhe në fund, pa kodin e përpiluar. Motori nuk është ai i TV-së, ndaj
+ * numrat nuk mbyllin kriterin 2; vetëm rritja ka kuptim.
+ */
+async function memory(name, { seconds }) {
+  const startMs = Date.now();
+  const windows = Array.from({ length: 30 }, (_, index) => [startMs + 30_000 * (index + 1), startMs + 30_000 * (index + 1) + 10_000]);
+  const tv = await createTv(name, 'signage', { ...CHURN, later: { ...COMPOSITE, windows } });
+  try {
+    await tv.powerOn();
+    await tv.until('luajtja e parë', tv.playing, 40_000);
+    // Ngrohja: një rindërtim i plotë dhe kujtesat e shfletuesit të mbushura, para mostrës së parë.
+    await tv.watch(Math.max(0, startMs + 45_000 - Date.now()));
+    tv.samples().length = 0;
+    const playsBefore = tv.plays().length;
+    // Në panel `src` është hash-i i skedarit, jo emri i tij.
+    const compositeKey = createHash('sha256').update(readFileSync(join(MEDIA, COMPOSITE.composite))).digest('hex');
+    const measured = [await tv.memory(compositeKey)];
+    await tv.heapSnapshot('fillimi.heapsnapshot');
+    for (const end = Date.now() + Math.max(120, seconds) * 1000; Date.now() < end; ) {
+      await tv.watch(5_000);
+      measured.push(await tv.memory(compositeKey));
+    }
+    await tv.heapSnapshot('fundi.heapsnapshot');
+    writeFileSync(join(OUT, name, 'kujtesa.json'), JSON.stringify(measured, null, 1));
+    const plays = tv.plays().length - playsBefore;
+    const half = Math.floor(measured.length / 2);
+    /** Rritja e dyshemesë nga gjysma e parë te e dyta, për çdo pamje që u mat në të dyja. */
+    const growth = (key) =>
+      Math.max(0, ...[false, true].flatMap((composite) => {
+        const floor = (part) => Math.min(...part.filter((sample) => sample.composite === composite).map((sample) => sample[key]));
+        const [first, second] = [floor(measured.slice(0, half)), floor(measured.slice(half))];
+        return Number.isFinite(first) && Number.isFinite(second) ? [second - first] : [];
+      }));
+    const [first, last] = ['fillimi', 'fundi'].map((file) => snapshotBytes(join(OUT, name, `${file}.heapsnapshot`)));
+    const objectGrowth = last.objects - first.objects;
+    const renderers = measured.map((sample) => sample.rendererKb).filter((kb) => kb !== null);
+    const mb = (bytes) => Math.round((bytes / 1048576) * 10) / 10;
+    const kb = (bytes) => Math.round(bytes / 1024);
+    const report = {
+      samples: measured.length,
+      plays,
+      layouts: new Set(measured.map((sample) => sample.composite)).size,
+      objectsKb: { start: kb(first.objects), growth: kb(objectGrowth), perPlayBytes: Math.round(objectGrowth / Math.max(1, plays)) },
+      jitKb: { start: kb(first.code), growth: kb(last.code - first.code) },
+      growth: { nodes: growth('nodes'), listeners: growth('listeners'), videos: growth('videos'), images: growth('images') },
+      rendererMb: renderers.length > 0 ? { first: mb(renderers[0] * 1024), last: mb(renderers.at(-1) * 1024), peak: mb(Math.max(...renderers) * 1024) } : null,
+    };
+    // Ndërrimi i layout-it nuk pret kufirin e artikullit (LG-018): ajo që po luante pritet, dhe me të drejtë nuk
+    // faturohet. Këtu ndërrimet bëhen me qëllim, ndaj këto shfaqje nuk janë defekt; çdo kontroll tjetër vlen.
+    const cut = (text) => text.startsWith('proof-of-play: ') && text.includes('shfaqje pa raport');
+    const { problems, plays: checked } = playbackProblems(tv);
+    report.cutAtLayoutChange = checked.missing;
+    return {
+      ...report,
+      problems: [
+        ...problem(report.layouts < 2, 'videoja e përbërë nuk u mat: ndërrimi i fushatës nuk ndodhi'),
+        ...problem(plays < 100, `vetëm ${plays} luajtje: shumë pak kalime për të parë një rrjedhje`),
+        ...problem(report.growth.nodes > 20, `nyjet e DOM-it u rritën me ${report.growth.nodes}`),
+        ...problem(report.growth.listeners > 10, `dëgjuesit u rritën me ${report.growth.listeners}`),
+        ...problem(report.growth.videos + report.growth.images > 0, 'elementet e medias u shtuan'),
+        ...problem(objectGrowth > LEAK_BYTES, `objektet e faqes u rritën ${kb(objectGrowth)} KB (${report.objectsKb.perPlayBytes} B për luajtje): krahaso fillimi.heapsnapshot me fundi.heapsnapshot te DevTools`),
+        ...problems.filter((text) => !cut(text)),
+      ],
+    };
+  } finally {
+    await tv.close();
+  }
+}
+
 const SCENARIOS = {
   'ekran-i-plote': playback('signage', FULL),
   zona: playback('signage', ZONES),
@@ -735,6 +898,7 @@ const SCENARIOS = {
   mengjesi: morning,
   'format-i-panjohur': unknownFormat,
   disku: busyDisk,
+  kujtesa: memory,
 };
 
 const { values, positionals } = parseArgs({

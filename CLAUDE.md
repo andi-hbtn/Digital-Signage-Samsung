@@ -66,6 +66,7 @@ npm run simulate          # the built player in real Chromium over a disk-backed
                           # power cuts, Home, the clock, schedules, suspension, an engine without
                           # post-Chromium-53 features, a TV that boots before the router, an unknown image format,
                           # a 1280×720 screen, a disk that does not answer, memory over hundreds of item changes.
+                          # Every scenario also checks that pairing, session and heartbeat report the package's version.
                           # 19 scenarios, ~4 min, needs ffmpeg + Chromium; not in the gate, proves no TV
 API_BASE_URL=https://… npm run package:tv   # tizen package -t wgt -s absignage, then verify the .wgt and its author
 npm run sssp-config       # sssp_config.xml next to build/wgt-signage/ABSignage.wgt: <ver>, <size>, sha256

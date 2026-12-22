@@ -116,6 +116,9 @@ function processKb(browserPid) {
   return byType;
 }
 
+/** TV-ja e secilës provë, sipas emrit: kontrollet e përbashkëta (`versionProblems`) i lexojnë pasi prova mbaron. */
+const tvs = new Map();
+
 /**
  * Një TV i simuluar: disku dhe profili i shfletuesit mbeten mes nisjeve, si te pajisja.
  * `oldEngine`: faqja humb çdo funksion dhe stil që Chromium 53 nuk e ka (`page.ts`).
@@ -127,6 +130,8 @@ async function createTv(name, track, content, { oldEngine = false, size } = {}) 
   const platform = await startPlatform(MEDIA, content);
   const device = await startDevice(join(dir, 'disku'));
   await buildPlayer(track, `${platform.url}/api/v1/`, join(dir, 'app'));
+  // Versioni që TV-ja lexon nga paketa, ku e vulos build-i. Player-i duhet të raportojë po këtë.
+  const version = /<widget\b[^>]*\sversion="([^"]*)"/.exec(readFileSync(join(dir, 'app', 'config.xml'), 'utf8'))?.[1] ?? null;
   const zones = content.zones.length;
   const script = `var __SIMULATOR__ = ${JSON.stringify({ disk: device.url, root: device.root, zones, oldEngine })};\n${await bundlePageScript()}`;
   /** Mostrat e çdo nisjeje, më vete: një luajtje e prerë nga rryma nuk raportohet, dhe ashtu duhet. */
@@ -139,7 +144,7 @@ async function createTv(name, track, content, { oldEngine = false, size } = {}) 
   };
   const queued = (name) => device.files().filter((path) => name.test(path)).flatMap((path) => device.read(path).entries);
   const tv = {
-    name, platform, device, boots, lines, zones, content,
+    name, platform, device, boots, lines, zones, content, version,
     samples: () => boots.at(-1),
     /** `forgetful`: kujtesa e shfletuesit u zbraz ndërkohë, pra asnjë media nuk gjendet te pajisja. */
     powerOn: async ({ forgetful = false } = {}) => {
@@ -233,6 +238,7 @@ async function createTv(name, track, content, { oldEngine = false, size } = {}) 
       device.close();
     },
   };
+  tvs.set(name, tv);
   return tv;
 }
 
@@ -284,6 +290,21 @@ function playbackProblems(tv, allSamples = tv.samples(), expected = () => false)
       ...tv.lines.filter((line) => line.includes('GABIM NË FAQE')),
     ],
   };
+}
+
+/**
+ * SAM-012, rruga A: paneli i operatorit tregon versionin që raporton player-i, jo atë që TV-ja instaloi. Çiftimi, sesioni
+ * dhe çdo heartbeat duhet të mbajnë versionin e `config.xml`-së së paketës. Përndryshe një ekran që nuk u përditësua
+ * duket i përditësuar, ose serveri kërkon përditësim pa fund (`426`, `vite.config.ts`). E kontrollon çdo provë.
+ * Heartbeat-i i parë vjen deri një minutë pas çiftimit (bërthama pret 60 s kur ende s'ka sesion), ndaj një provë më e
+ * shkurtër sheh vetëm çiftimin dhe sesionin; `ora` dhe `sesioni` presin gjithmonë heartbeat-in.
+ */
+function versionProblems(tv) {
+  if (!tv) return [];
+  return Object.entries(tv.platform.seen.versions).flatMap(([route, said]) => {
+    const wrong = [...said].filter((version) => version !== tv.version);
+    return problem(wrong.length > 0, `${route}: player-i raportoi ${wrong.join(', ')}, paketa është ${tv.version}`);
+  });
 }
 
 /** Luajtje e pandërprerë, nga çasti kur çdo zonë ka përmbajtje. */
@@ -917,7 +938,8 @@ const options = { seconds: Number(values.seconds), cuts: Number(values.cuts) };
 const results = await Promise.all(
   wanted.map(async (name) => {
     try {
-      return [name, await SCENARIOS[name](name, options)];
+      const result = await SCENARIOS[name](name, options);
+      return [name, { ...result, problems: [...result.problems, ...versionProblems(tvs.get(name))] }];
     } catch (error) {
       return [name, { problems: [String(error?.stack ?? error)] }];
     }

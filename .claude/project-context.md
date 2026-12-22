@@ -2,6 +2,14 @@
 
 The operational index: what is done, what is measured, what is blocked. Newest first.
 
+**SAM-012: rruga A e verifikuar, rruga B e korrigjuar** (2026-12-22, dega `sam-012-versioni-i-raportuar`). **8/22 task-e, 36,4 %.**
+- Versioni i `package.json` arrin te paneli i operatorit pa kod të ri: build-i, pastaj çiftimi, sesioni dhe heartbeat-i,
+  pastaj serveri dhe karta e pajisjes. Çdo provë e simulatorit e kontrollon tani (19 nga 19); dy prova negative.
+- Rruga B nuk kërkon amendim kontrate as kalim të ri te serveri. Heartbeat-i e kalon vetë gjendjen në `INSTALLED` kur
+  ka objektiv, dhe objektivin e cakton `GET /player/update`. Mbetet pa `FAILED`, dhe kohortën e serverit paneli nuk e njeh.
+- Rreshti «propozim, pa ID» i MASTER_PLAN-it u hoq: LG-041 dhe LG-042 i kishin mbyllur të dy kufijtë më 2026-12-19.
+- Pin-i pa ndryshim (`bad125a`); asnjë ndryshim te bërthama.
+
 **SAM-013 IN_PROGRESS: qëndrueshmëria, pjesa pa TV** (2026-12-21, dega `sam-013-qendrueshmeria`). **8/22 task-e, 36,4 %.**
 - Simulatori: prova `kujtesa` (19 gjithsej). Gjykon DOM-in, dëgjuesit, elementet e medias dhe objektet e faqes pa kodin e
   përpiluar. 2 minuta, ~183 luajtje: +9 deri +11 KB objekte (52–61 B për luajtje), +0 nyje, +0 dëgjues. Kap dy rrjedhje
@@ -93,7 +101,7 @@ The operational index: what is done, what is measured, what is blocked. Newest f
 **SAM-012 gjetje** (2026-12-17, dega `sam-012-paneli`). Raportimi i përditësimit «si LG-ja» nuk ekziston
 as te LG-ja: bërthama ka vetëm vendimin, pa `PlayerApi` dhe pa lidhje (pret LG-013). Te Samsung-u
 paneli përditësohet vetë nga `sssp_config.xml`. **Vendim i pronarit:** A (versioni nga heartbeat-i,
-pa kontratë të re; rekomanduar) ose B (raport pas nisjes, kontratë + LG + server).
+pa kontratë të re; rekomanduar) ose B (raport pas nisjes; më 2026-12-22 doli që kërkon vetëm bërthamën e LG-së).
 
 **SAM-010 IN_PROGRESS** (2026-12-17, dega `sam-010-tv`, mbi `sam-009-telemetria`).
 - `docs/runbook-instalimi-tv.md`, DRAFT: parakushtet (TASK-903 i deploy-uar), `build:tv` →

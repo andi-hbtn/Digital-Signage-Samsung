@@ -2,6 +2,28 @@
 
 The operational index: what is done, what is measured, what is blocked. Newest first.
 
+**Samsung-u i mbyllur me vendim të pronarit** (2026-12-23, dega `sam-mbyllja-me-vendim`). **17/17 = 100 % e fushës, 17/22 e të gjithave.**
+- Vendimi: «vashdo me samsung mbylli te gjitha tasket!». I njëjti rregull si te LG-ja: ajo që nuk u provua shkruhet e
+  paprovuar, jo e kryer.
+- DONE me vendim, për pjesën që provohet pa TV: SAM-001, SAM-005, SAM-006, SAM-007, SAM-009, SAM-010, SAM-013, SAM-015,
+  SAM-019. Secili nga 23 kriteret e tyre në TV mban shënimin «E paprovuar në TV; kalon te SAM-002».
+- SHTYRË: SAM-002 (seanca e parë në TV, me 23 kriteret plus 5 të vetat), SAM-008 (AVPlay, nga rezultati i SAM-002),
+  SAM-011 dhe SAM-012 (paneli dhe certifikata e partnerit, si LG-013), SAM-014 (Seller Office, vendim i pronarit).
+- **Asnjë TV Samsung nuk e ka ekzekutuar ende kodin.** TV-ja deklaron `localMedia: false` derisa pyetja 1 e SAM-002 të
+  thotë ndryshe.
+- Para seancës në TV: migrimet e prodhimit (`DevicePlatformTizen` është njëri nga dy të paekzekutuarit), Certificate
+  Manager-i me fjalëkalimin e pronarit, llogaria Samsung dhe TV-ja në Developer Mode.
+- ADR-018 mori amendamentin e 2026-12-23 te `digital-signage`. Dy lidhje te `tasks/P0/SAM-004.md` (task-u ishte te
+  `completed/`) u ndreqën; arkitektura thotë 19 prova simulatori, jo 17.
+- Pin-i pa ndryshim (`bad125a`); asnjë ndryshim kodi.
+
+**SAM-001: Certificate Manager-i kërkon pronarin** (2026-12-23, dega `sam-mbyllja-me-vendim`). **8/22 task-e, 36,4 %.**
+- `package-manager-cli.bin install Certificate-Manager cert-add-on` fillimisht përditëson gjithçka pa pyetur (`sdb` 4.2.36;
+  CLI mbetet 2.5.25), pastaj kërkon me `pkexec` tri biblioteka sistemi për `heaptrack`. U ndal aty; asgjë nuk u instalua në
+  sistem. Pronari e ekzekuton vetë komandën, me fjalëkalimin (`docs/runbook-certifikata-developer-mode.md`, hapi 4).
+- Çdo kriter i hapur i Samsung-ut (30) kërkon TV-në, llogarinë Samsung, një panel ose vendimin e pronarit. Asnjë TV Samsung
+  nuk u gjet në rrjet (portat 26101 dhe 8001).
+
 **SAM-012: rruga A e verifikuar, rruga B e korrigjuar** (2026-12-22, dega `sam-012-versioni-i-raportuar`). **8/22 task-e, 36,4 %.**
 - Versioni i `package.json` arrin te paneli i operatorit pa kod të ri: build-i, pastaj çiftimi, sesioni dhe heartbeat-i,
   pastaj serveri dhe karta e pajisjes. Çdo provë e simulatorit e kontrollon tani (19 nga 19); dy prova negative.

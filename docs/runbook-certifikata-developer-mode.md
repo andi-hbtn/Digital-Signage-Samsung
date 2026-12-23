@@ -1,7 +1,7 @@
 # Udhëzues: llogaria Samsung, Developer Mode dhe certifikata
 
 Për pronarin. Këto hapa kërkojnë llogarinë tënde dhe TV-në tënde, ndaj nuk i bën dot askush tjetër.
-Pa to, asnjë `.wgt` nuk instalohet. Task-u: `tasks/P0/SAM-001.md`.
+Pa to, asnjë `.wgt` nuk instalohet. Task-u: `tasks/completed/P0/SAM-001.md`; seanca në TV: `tasks/P0/SAM-002.md`.
 
 Shenjat: **[zyrtar]** = nga dokumentet e Samsung-ut; **[i tretë]** = nga raportet e zhvilluesve të
 tjerë, që verifikohen këtu herën e parë.
@@ -28,6 +28,13 @@ përdoret për certifikatën te hapi 4. **[zyrtar]**
   te SAM-001.
 
 ## 4. Certifikata **[zyrtar, me shënimet e të tretëve]**
+
+Certificate Manager-i nuk vjen me CLI-në. Instalohet një herë, nga terminali yt, sepse kërkon fjalëkalimin për tri
+biblioteka sistemi (`libkf5itemmodels5`, `libkf5kiowidgets5`, `libkchart2`; matur më 2026-12-23):
+
+```bash
+~/tizen-studio/package-manager/package-manager-cli.bin install Certificate-Manager cert-add-on --accept-license
+```
 
 Hapet nga **Certificate Manager**, me njërën nga këto:
 - VS Code-i, me zgjerimin «Tizen TV» → komanda «Run Certificate Manager»;

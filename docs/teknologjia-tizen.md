@@ -17,7 +17,7 @@ te `tasks/P0/SAM-002.md`.
 | Media lokale | **`tizen.filesystem` + `tizen.download`** te `wgt-private` | Të dyja janë privilegje **publike** **[zyrtar]**. Nëse matja e konfirmon, edhe TV-ja e zakonshme Samsung luan offline. Kjo është dallimi më i madh nga LG TV. |
 | Veglat | **VS Code** + zgjerimi **Tizen** + **Tizen TV**, **Tizen CLI** (`tizen`) dhe **`sdb`** | Samsung e rekomandon VS Code-in. Tizen Studio po del nga përdorimi. |
 | Firma | **Samsung Certificate Extension**: profil me certifikatë autori + distributori me DUID-in e çdo pajisjeje | Pa firmë, `.wgt`-ja refuzohet edhe në Developer Mode **[i tretë]**. |
-| Backend-i | Platformat e reja **`TIZEN_SIGNAGE`**, **`TIZEN_TV`** dhe paketa **`WGT`** | Kolona `devices.platform` është ENUM me tri vlera. Pa migrim, serveri e refuzon pajisjen. Shih `tasks/P0/SAM-004.md`. |
+| Backend-i | Platformat e reja **`TIZEN_SIGNAGE`**, **`TIZEN_TV`** dhe paketa **`WGT`** | Kolona `devices.platform` është ENUM me tri vlera. Pa migrim, serveri e refuzon pajisjen. Shih `tasks/completed/P0/SAM-004.md`. |
 
 ## Dy platforma Samsung, si te LG-ja
 

@@ -2,10 +2,11 @@
 
 TypeScript 5 · Vite · Vitest · ES2015 bundle · no UI framework · Tizen Web Application (`.wgt`)
 
-**State (2026-12-20):** build, pin, gate, packaging and installation tools, and one adapter: storage
+**State (2026-12-23):** build, pin, gate, packaging and installation tools, and one adapter: storage
 (SAM-006, `src/platform/tizen/storage.ts`), identity, screen saver and clock. It passes LG's conformance
-suite against a fake `tizen` global, and the built player passes 17 simulator scenarios (SAM-007,
-SAM-021); what the real TV does is still SAM-002's to measure. Identity and secrets are written
+suite against a fake `tizen` global, and the built player passes 19 simulator scenarios (SAM-007,
+SAM-021, SAM-022, SAM-013); what the real TV does is still SAM-002's to measure, and SAM-002 is deferred
+(ADR-018 amendment of 2026-12-23). No Samsung TV has run the player yet. Identity and secrets are written
 too (SAM-005, `src/platform/tizen/identity.ts`), and LG's real `ActivationController` pairs, restarts
 and recovers from a `409` over them in the tests. The decision is ADR-018; the research behind
 every platform fact below is `docs/teknologjia-tizen.md`.

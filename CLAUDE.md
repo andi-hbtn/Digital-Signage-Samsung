@@ -10,12 +10,16 @@ twice from one source, for two products:
 - commercial **Samsung Signage** displays, installed as a Custom App;
 - consumer **Samsung TV** sets, installed through Developer Mode.
 
-**State (2026-12-21):** the player is complete as far as a computer can prove it: build, pin, gate,
-packaging and installation tools, one Tizen adapter (storage, identity, secrets, screen saver, clock),
+**State (2026-12-23):** closed by the owner's decision («vashdo me samsung mbylli te gjitha tasket!»): 17 tasks
+DONE, 5 deferred. **No Samsung TV has run this code yet.** The player is complete as far as a computer can prove it:
+build, pin, gate, packaging and installation tools, one Tizen adapter (storage, identity, secrets, screen saver, clock),
 and a simulator that runs the built player in real Chromium over a disk-backed fake `tizen`. SAM-021
 reviewed all of it against Samsung's own pages; SAM-022 reviewed that review, and its rule stands: a read
-that failed is never «nothing there» (pairing, content and the play queue all depended on it). What the TV does is SAM-002's: its measurement app is
-written (`measure/sam002/`, plain ES5, eleven questions, plus SAM-013's 12 MP photo next to a video), but no TV has run it yet.
+that failed is never «nothing there» (pairing, content and the play queue all depended on it). Nine tasks were closed
+for the part a computer proves; their 23 on-TV criteria wait in SAM-002, the first TV session, deferred with its
+measurement app (`measure/sam002/`, plain ES5, eleven questions, plus SAM-013's 12 MP photo next to a video). Samsung
+Signage (SAM-011, SAM-012), AVPlay (SAM-008) and the Seller Office (SAM-014) are deferred too (ADR-018 amendment of
+2026-12-23). Until SAM-002 measures it, a Samsung TV declares `localMedia: false`.
 The technology choice and its sources are `docs/teknologjia-tizen.md`. The decision is ADR-018, **accepted** on
 2026-12-17, now at `../digital-signage/docs/adr/ADR-018-samsung-tizen-player.md`.
 `tasks/MASTER_PLAN.md` holds the live state; this paragraph does not.
@@ -36,7 +40,7 @@ three things:
 | Player API, manifest v3, telemetry contracts | `../digital-signage/docs/contracts/` |
 | Platform decisions | `../digital-signage/docs/adr/` (ADR-017 is LG's; ADR-018 is this player's) |
 | The core, the UI, the `Platform` interface | `../Digital-Signage-LG/src/` |
-| Backend work this player depends on | `tasks/P0/SAM-004.md` → a task in `../digital-signage/tasks/` |
+| Backend work this player depends on | `tasks/completed/P0/SAM-004.md` → a task in `../digital-signage/tasks/` |
 
 If a change here reveals that a contract, an ADR or the core is wrong, **stop and fix it at its home
 first**.

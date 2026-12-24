@@ -2,6 +2,19 @@
 
 The operational index: what is done, what is measured, what is blocked. Newest first.
 
+**SAM-002: mjetet gati, pa `sudo`** (2026-12-24, dega `sam-001-mjetet-pa-sudo`). **17/17 = 100 % e fushës, 17/22 e të
+gjithave**, pa ndryshim.
+- Tizen CLI 2.5.25 dhe `sdb` 4.2.36 u instaluan sërish, sepse mungonin.
+- Certificate Manager-i 1.3.11 dhe zgjerimi i Samsung-ut 2.0.75 u instaluan nga paketat zyrtare, me gjurmën e
+  verifikuar, **pa `sudo`**. As dritarja, as pjesa e saj e zgjerimit nuk kanë nevojë për bibliotekat KDE ose për WebKit-in.
+  Shih SAM-001, «Instalimi i dytë, pa `sudo`».
+- Certificate Manager-i niset me GTK3, sepse GTK2 mungon. Hyrja në llogarinë Samsung hapet te shfletuesi i jashtëm, me
+  kthim te `localhost:4794`. Ai lë një server `sdb` të ndezur, ndaj pas seancës duhet `sdb kill-server`.
+- Paketimi i player-it dhe i app-it të matjes u provua me një certifikatë prove. Gjurma e autorit nuk u shënua, dhe
+  gjithçka u fshi.
+- SAM-002 pret vetëm pronarin: llogarinë Samsung, profilin e certifikatës dhe TV-në në Developer Mode.
+- Asnjë ndryshim kodi. Pin-i mbetet pa ndryshim (`bad125a`).
+
 **Samsung-u i mbyllur me vendim të pronarit** (2026-12-23, dega `sam-mbyllja-me-vendim`). **17/17 = 100 % e fushës, 17/22 e të gjithave.**
 - Vendimi: «vashdo me samsung mbylli te gjitha tasket!». I njëjti rregull si te LG-ja: ajo që nuk u provua shkruhet e
   paprovuar, jo e kryer.

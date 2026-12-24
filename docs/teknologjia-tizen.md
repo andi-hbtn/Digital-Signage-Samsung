@@ -76,6 +76,10 @@ E njëjta tabelë vlen për TV dhe Signage (Samsung, «Web Engine Specifications
   `tizen run -p <appId> -s <ip>:26101`. Instalohet nga VS Code me komandën «Tizen: Install Tizen CLI».
   Në Linux instalohet edhe pa VS Code dhe pa `sudo`: CLI 2.5.25, `sdb` 4.2.25 (SAM-001, 2026-12-19). `tizen package` nuk i
   ndryshon skedarët e paketës.
+- **Certificate Manager** 1.3.11 dhe **Samsung Certificate Extension** 2.0.75. Në Ubuntu 26.04 instalohen pa `sudo`, nga
+  paketat zyrtare `certificate-manager-product` dhe `cert-add-on`, pjesa `tools/certificate-manager`. Meta-paketa e
+  menaxherit kërkon `sudo` për bibliotekat e `heaptrack`, ndërsa Certificate Manager-i nuk i përdor. Ai niset me GTK3,
+  sepse GTK2 mungon (SAM-001, 2026-12-24).
 - **`sdb`**: lidhja me TV-në te porta **26101**.
 - **Tizen Studio**: sipas një blogu të gushtit 2026 **[i tretë]** është «deprecated» nga Platform 10 /
   SDK 6.5. Faqja e CLI-së te Samsung-u ende supozon Tizen Studio. Nuk ndërtojmë mbi të.
@@ -97,6 +101,9 @@ E njëjta tabelë vlen për TV dhe Signage (Samsung, «Web Engine Specifications
   panel: **Partner** **[i tretë]**. Niveli Partner jepet
   me ri-firmosje te TV Seller Office, vetëm për shitësit partnerë **[zyrtar]**: hapat te SAM-001.
 - Sa DUID mban një certifikatë distributori dhe sa zgjat ajo: `UNRESOLVED`.
+- Zgjerimi 2.0.75 e hap hyrjen në llogarinë Samsung te shfletuesi i jashtëm (`xdg-open` në Linux). Kthimi vjen te
+  `http://localhost:4794/signin/callback`, me 5 minuta afat, dhe WebKit-i nuk duhet. Kërkesat për certifikatë shkojnë te
+  `svdca.samsungqbe.com`. Këto u lexuan nga kodi i paketës zyrtare (SAM-001, 2026-12-24).
 
 ## Instalimi dhe nisja
 

@@ -29,21 +29,21 @@ përdoret për certifikatën te hapi 4. **[zyrtar]**
 
 ## 4. Certifikata **[zyrtar, me shënimet e të tretëve]**
 
-Certificate Manager-i nuk vjen me CLI-në. Instalohet një herë, nga terminali yt, sepse kërkon fjalëkalimin për tri
-biblioteka sistemi (`libkf5itemmodels5`, `libkf5kiowidgets5`, `libkchart2`; matur më 2026-12-23):
+Certificate Manager-i dhe zgjerimi i Samsung-ut janë të instaluar në laptop, pa fjalëkalim (2026-12-24; SAM-001,
+«Instalimi i dytë, pa `sudo`»). Hapet nga menyja e aplikacioneve, **Certificate Manager**, ose nga terminali:
 
 ```bash
-~/tizen-studio/package-manager/package-manager-cli.bin install Certificate-Manager cert-add-on --accept-license
+~/tizen-studio/tools/certificate-manager/certificate-manager
 ```
 
-Hapet nga **Certificate Manager**, me njërën nga këto:
-- VS Code-i, me zgjerimin «Tizen TV» → komanda «Run Certificate Manager»;
-- Tizen Studio.
+Dritarja del pas rreth 5 sekondash, ndonjëherë në monitorin tjetër.
 
 1. **Create** → lloji **Samsung**, jo «Tizen». Me «Tizen», TV-ja e refuzon me «invalid certificate
    chain» **[i tretë]**. Për më tepër, certifikata «Tizen» e CLI-së skadon më 2027-01-01 (e matur te SAM-001).
 2. Pajisja: **TV**.
 3. **Certifikata e autorit:** emri, një fjalëkalim i fortë, dhe hyrja me llogarinë e hapit 1.
+   - Hyrja hapet te shfletuesi yt i parazgjedhur, dhe ke **5 minuta**.
+   - Kthimi vjen te `localhost:4794` i laptopit, ndaj mos e mbyll Certificate Manager-in gjatë hyrjes.
 4. **Certifikata e distributorit:**
    - privilegji **Public** për TV-në;
    - privilegji **Partner** vetëm për panelet komerciale, dhe vetëm nëse llogaria jote e lejon;
@@ -57,6 +57,12 @@ Hapet nga **Certificate Manager**, me njërën nga këto:
   vende jashtë këtij laptopi.
 - **Kurrë në git.** `.gitignore` e kësaj depoje i refuzon `certs/` dhe `*.p12`.
 
+**Pas seancës:** ndal serverin `sdb`. Certificate Manager-i e nis vetë dhe e lë ndezur, duke dëgjuar në rrjet:
+
+```bash
+~/tizen-studio/tools/sdb kill-server
+```
+
 **Shëno autorin një herë.** Paketimi i parë i player-it me certifikatën e vërtetë (`npm run package:tv`) e shkruan komandën:
 
 ```bash
@@ -68,8 +74,8 @@ arrijë te ndonjë ekran. Mos e shëno për një certifikatë prove.
 
 ## 5. Prova që gjithçka punon
 
-Pasi hapat 1–4 të jenë bërë dhe Tizen CLI të jetë instaluar, «hello Tizen» (`measure/hello/`) shkon në
-TV me dy komanda:
+Tizen CLI-ja është e instaluar që nga 2026-12-24. Pasi hapat 1–4 të jenë bërë, «hello Tizen» (`measure/hello/`)
+shkon në TV me dy komanda:
 
 ```bash
 npm run package:measure -- hello
